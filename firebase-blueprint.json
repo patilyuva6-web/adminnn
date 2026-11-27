@@ -1,0 +1,417 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized FocusGuard institutional administrator account.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address of the administrator.",
+          "minLength": 5,
+          "maxLength": 200
+        },
+        "name": {
+          "type": "string",
+          "description": "Full display name of the administrator.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Administrative privilege level.",
+          "enum": ["super_admin", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["email", "name", "role", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student credential record, division assignment, session status, and 4-digit break code.",
+      "type": "object",
+      "properties": {
+        "usn": {
+          "type": "string",
+          "description": "Unique University Seat Number identifier.",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the student.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "division": {
+          "type": "string",
+          "description": "Assigned academic division from A to F.",
+          "enum": ["A", "B", "C", "D", "E", "F"]
+        },
+        "passwordHash": {
+          "type": "string",
+          "description": "PBKDF2-SHA256 derived password hash.",
+          "minLength": 16,
+          "maxLength": 256
+        },
+        "passwordSalt": {
+          "type": "string",
+          "description": "Random cryptographic salt used for password hashing.",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "passwordUpdatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of last password creation or admin reset."
+        },
+        "isLoggedIn": {
+          "type": "boolean",
+          "description": "Whether the student currently has an active FocusGuard session."
+        },
+        "deviceLabel": {
+          "type": "string",
+          "description": "Registered terminal or device identifier.",
+          "maxLength": 80
+        },
+        "breakCode": {
+          "type": "string",
+          "description": "Per-student 4-digit break authorization code.",
+          "minLength": 4,
+          "maxLength": 4,
+          "pattern": "^[0-9]{4}$"
+        },
+        "breakCodeActive": {
+          "type": "boolean",
+          "description": "Whether the student's individual break code is currently active."
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest session activity."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "usn",
+        "name",
+        "division",
+        "passwordHash",
+        "passwordSalt",
+        "passwordUpdatedAt",
+        "isLoggedIn",
+        "deviceLabel",
+        "breakCode",
+        "breakCodeActive",
+        "lastActiveAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Faculty login credential record and department assignment.",
+      "type": "object",
+      "properties": {
+        "teacherId": {
+          "type": "string",
+          "description": "Unique institutional Teacher ID.",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the faculty member.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "description": "Academic department name.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "passwordHash": {
+          "type": "string",
+          "description": "PBKDF2-SHA256 derived password hash.",
+          "minLength": 16,
+          "maxLength": 256
+        },
+        "passwordSalt": {
+          "type": "string",
+          "description": "Random cryptographic salt used for password hashing.",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "passwordUpdatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of last password creation or admin reset."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "teacherId",
+        "name",
+        "department",
+        "passwordHash",
+        "passwordSalt",
+        "passwordUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DivisionState": {
+      "title": "DivisionState",
+      "description": "Live FocusGuard operational state and all-students break code for a division (A-F).",
+      "type": "object",
+      "properties": {
+        "division": {
+          "type": "string",
+          "description": "Division identifier from A to F.",
+          "enum": ["A", "B", "C", "D", "E", "F"]
+        },
+        "classModeEnabled": {
+          "type": "boolean",
+          "description": "Indicates whether Class Mode focus lock is active for this division."
+        },
+        "allStudentsBreakCode": {
+          "type": "string",
+          "description": "4-digit division-wide break code applicable to all students in the division.",
+          "minLength": 4,
+          "maxLength": 4,
+          "pattern": "^[0-9]{4}$"
+        },
+        "allStudentsBreakActive": {
+          "type": "boolean",
+          "description": "Whether the division-wide all-students break window is currently open."
+        },
+        "activeTeacherId": {
+          "type": "string",
+          "description": "Currently scheduled or active Teacher ID for this division.",
+          "maxLength": 32
+        },
+        "activeSubject": {
+          "type": "string",
+          "description": "Current active subject label for this division.",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "division",
+        "classModeEnabled",
+        "allStudentsBreakCode",
+        "allStudentsBreakActive",
+        "activeTeacherId",
+        "activeSubject",
+        "updatedAt"
+      ]
+    },
+    "TimetableSlot": {
+      "title": "TimetableSlot",
+      "description": "Master timetable assignment mapping a teacher and subject to a division for a specific day and period.",
+      "type": "object",
+      "properties": {
+        "day": {
+          "type": "string",
+          "description": "Day of week code.",
+          "enum": ["MON", "TUE", "WED", "THU", "FRI", "SAT"]
+        },
+        "period": {
+          "type": "string",
+          "description": "Period identifier from P1 to P6.",
+          "enum": ["P1", "P2", "P3", "P4", "P5", "P6"]
+        },
+        "division": {
+          "type": "string",
+          "description": "Division identifier from A to F.",
+          "enum": ["A", "B", "C", "D", "E", "F"]
+        },
+        "teacherId": {
+          "type": "string",
+          "description": "Assigned Teacher ID.",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_-]+$"
+        },
+        "teacherName": {
+          "type": "string",
+          "description": "Denormalized display name of the assigned teacher.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject or course name.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "room": {
+          "type": "string",
+          "description": "Classroom or lab identifier.",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "day",
+        "period",
+        "division",
+        "teacherId",
+        "teacherName",
+        "subject",
+        "room",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative audit log entry tracking FocusGuard admin actions.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "Machine-readable action identifier.",
+          "enum": [
+            "STUDENT_CREATED",
+            "STUDENT_UPDATED",
+            "STUDENT_PASSWORD_RESET",
+            "STUDENT_DELETED",
+            "STUDENT_MONITOR_UPDATED",
+            "DIVISION_BREAK_CODES_ROTATED",
+            "TEACHER_CREATED",
+            "TEACHER_UPDATED",
+            "TEACHER_PASSWORD_RESET",
+            "TEACHER_DELETED",
+            "TIMETABLE_SLOT_CREATED",
+            "TIMETABLE_SLOT_UPDATED",
+            "TIMETABLE_SLOT_DELETED",
+            "DIVISION_CLASS_MODE_CHANGED",
+            "DIVISION_BREAK_CODE_UPDATED"
+          ]
+        },
+        "category": {
+          "type": "string",
+          "description": "Domain module where the administrative action occurred.",
+          "enum": ["student", "teacher", "timetable", "division", "monitor"]
+        },
+        "targetType": {
+          "type": "string",
+          "description": "Type of record modified by the admin.",
+          "enum": ["student", "teacher", "timetableSlot", "division"]
+        },
+        "targetId": {
+          "type": "string",
+          "description": "Primary identifier of the affected record.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "summary": {
+          "type": "string",
+          "description": "Human-readable audit summary excluding credentials or hashes.",
+          "minLength": 4,
+          "maxLength": 240
+        },
+        "actorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator who executed the action.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "actorEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address of the administrator.",
+          "minLength": 5,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "action",
+        "category",
+        "targetType",
+        "targetId",
+        "summary",
+        "actorUid",
+        "actorEmail",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized institutional administrators allowed to manage FocusGuard."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Student accounts, division placements (A-F), session states, and 4-digit break codes."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Teacher login accounts and department metadata."
+    },
+    "/divisions/{divisionId}": {
+      "schema": { "$ref": "#/entities/DivisionState" },
+      "description": "Per-division Class Mode status and all-students 4-digit break codes for divisions A-F."
+    },
+    "/timetableSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/TimetableSlot" },
+      "description": "Master timetable slots keyed by {day}_{period}_{division}."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only audit trail of FocusGuard administrative actions."
+    }
+  }
+}

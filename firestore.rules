@@ -1,0 +1,326 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Helpers & Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'patilyuva6@gmail.com';
+    }
+
+    function isRegisteredAdmin() {
+      return isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || isRegisteredAdmin();
+    }
+
+    function isValidDivision(div) {
+      return div is string && div in ['A', 'B', 'C', 'D', 'E', 'F'];
+    }
+
+    function isValidBreakCode(code) {
+      return code is string && code.size() == 4 && code.matches('^[0-9]{4}$');
+    }
+
+    function isValidDay(day) {
+      return day is string && day in ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    }
+
+    function isValidPeriod(period) {
+      return period is string && period in ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'];
+    }
+
+    function isValidAuditAction(action) {
+      return action is string && action in [
+        'STUDENT_CREATED',
+        'STUDENT_UPDATED',
+        'STUDENT_PASSWORD_RESET',
+        'STUDENT_DELETED',
+        'STUDENT_MONITOR_UPDATED',
+        'DIVISION_BREAK_CODES_ROTATED',
+        'TEACHER_CREATED',
+        'TEACHER_UPDATED',
+        'TEACHER_PASSWORD_RESET',
+        'TEACHER_DELETED',
+        'TIMETABLE_SLOT_CREATED',
+        'TIMETABLE_SLOT_UPDATED',
+        'TIMETABLE_SLOT_DELETED',
+        'DIVISION_CLASS_MODE_CHANGED',
+        'DIVISION_BREAK_CODE_UPDATED'
+      ];
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints
+    // =========================================================================
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'name', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'name', 'role', 'createdAt', 'updatedAt'])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 200
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.role is string && data.role in ['super_admin', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll([
+          'usn', 'name', 'division', 'passwordHash', 'passwordSalt',
+          'passwordUpdatedAt', 'isLoggedIn', 'deviceLabel',
+          'breakCode', 'breakCodeActive', 'lastActiveAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'usn', 'name', 'division', 'passwordHash', 'passwordSalt',
+          'passwordUpdatedAt', 'isLoggedIn', 'deviceLabel',
+          'breakCode', 'breakCodeActive', 'lastActiveAt', 'createdAt', 'updatedAt'
+        ])
+        && data.usn is string && data.usn.size() >= 3 && data.usn.size() <= 32 && data.usn.matches('^[A-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && isValidDivision(data.division)
+        && data.passwordHash is string && data.passwordHash.size() >= 16 && data.passwordHash.size() <= 256
+        && data.passwordSalt is string && data.passwordSalt.size() >= 8 && data.passwordSalt.size() <= 128
+        && data.passwordUpdatedAt is timestamp
+        && data.isLoggedIn is bool
+        && data.deviceLabel is string && data.deviceLabel.size() <= 80
+        && isValidBreakCode(data.breakCode)
+        && data.breakCodeActive is bool
+        && data.lastActiveAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeacher(data) {
+      return data.keys().hasAll([
+          'teacherId', 'name', 'department', 'passwordHash', 'passwordSalt',
+          'passwordUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'teacherId', 'name', 'department', 'passwordHash', 'passwordSalt',
+          'passwordUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.teacherId is string && data.teacherId.size() >= 2 && data.teacherId.size() <= 32 && data.teacherId.matches('^[A-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 80
+        && data.passwordHash is string && data.passwordHash.size() >= 16 && data.passwordHash.size() <= 256
+        && data.passwordSalt is string && data.passwordSalt.size() >= 8 && data.passwordSalt.size() <= 128
+        && data.passwordUpdatedAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDivisionState(data) {
+      return data.keys().hasAll([
+          'division', 'classModeEnabled', 'allStudentsBreakCode',
+          'allStudentsBreakActive', 'activeTeacherId', 'activeSubject', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'division', 'classModeEnabled', 'allStudentsBreakCode',
+          'allStudentsBreakActive', 'activeTeacherId', 'activeSubject', 'updatedAt'
+        ])
+        && isValidDivision(data.division)
+        && data.classModeEnabled is bool
+        && isValidBreakCode(data.allStudentsBreakCode)
+        && data.allStudentsBreakActive is bool
+        && data.activeTeacherId is string && data.activeTeacherId.size() <= 32
+        && data.activeSubject is string && data.activeSubject.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTimetableSlot(data) {
+      return data.keys().hasAll([
+          'day', 'period', 'division', 'teacherId', 'teacherName',
+          'subject', 'room', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'day', 'period', 'division', 'teacherId', 'teacherName',
+          'subject', 'room', 'createdAt', 'updatedAt'
+        ])
+        && isValidDay(data.day)
+        && isValidPeriod(data.period)
+        && isValidDivision(data.division)
+        && data.teacherId is string && data.teacherId.size() >= 2 && data.teacherId.size() <= 32 && data.teacherId.matches('^[A-Z0-9_\\-]+$')
+        && data.teacherName is string && data.teacherName.size() >= 2 && data.teacherName.size() <= 120
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 120
+        && data.room is string && data.room.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'action', 'category', 'targetType', 'targetId',
+          'summary', 'actorUid', 'actorEmail', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'action', 'category', 'targetType', 'targetId',
+          'summary', 'actorUid', 'actorEmail', 'createdAt'
+        ])
+        && isValidAuditAction(data.action)
+        && data.category is string && data.category in ['student', 'teacher', 'timetable', 'division', 'monitor']
+        && data.targetType is string && data.targetType in ['student', 'teacher', 'timetableSlot', 'division']
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 64
+        && data.summary is string && data.summary.size() >= 4 && data.summary.size() <= 240
+        && data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128
+        && data.actorUid == request.auth.uid
+        && data.actorEmail is string && data.actorEmail.size() >= 5 && data.actorEmail.size() <= 200
+        && data.actorEmail == request.auth.token.email
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Match Rules
+    // =========================================================================
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (
+        (isVerifiedUser() && request.auth.uid == adminId) || isAdmin()
+      );
+      allow list: if isBootstrapAdmin();
+      allow create: if isValidId(adminId)
+        && isBootstrapAdmin()
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(adminId)
+        && isBootstrapAdmin()
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name', 'role', 'updatedAt']);
+      allow delete: if isValidId(adminId) && isBootstrapAdmin() && adminId != request.auth.uid;
+    }
+
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(studentId)
+        && isAdmin()
+        && isValidStudent(incoming())
+        && studentId == incoming().usn
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().passwordUpdatedAt == request.time;
+      allow update: if isValidId(studentId)
+        && isAdmin()
+        && isValidStudent(incoming())
+        && incoming().usn == existing().usn
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'division', 'deviceLabel', 'updatedAt']) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['passwordHash', 'passwordSalt', 'passwordUpdatedAt', 'updatedAt'])
+            && incoming().passwordUpdatedAt == request.time
+          ) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['isLoggedIn', 'lastActiveAt', 'deviceLabel', 'breakCode', 'breakCodeActive', 'updatedAt'])
+        );
+      allow delete: if isValidId(studentId) && isAdmin();
+    }
+
+    match /teachers/{teacherId} {
+      allow get: if isValidId(teacherId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(teacherId)
+        && isAdmin()
+        && isValidTeacher(incoming())
+        && teacherId == incoming().teacherId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().passwordUpdatedAt == request.time;
+      allow update: if isValidId(teacherId)
+        && isAdmin()
+        && isValidTeacher(incoming())
+        && incoming().teacherId == existing().teacherId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'department', 'updatedAt']) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['passwordHash', 'passwordSalt', 'passwordUpdatedAt', 'updatedAt'])
+            && incoming().passwordUpdatedAt == request.time
+          )
+        );
+      allow delete: if isValidId(teacherId) && isAdmin();
+    }
+
+    match /divisions/{divisionId} {
+      allow get: if isValidDivision(divisionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidDivision(divisionId)
+        && isAdmin()
+        && isValidDivisionState(incoming())
+        && divisionId == incoming().division
+        && incoming().updatedAt == request.time;
+      allow update: if isValidDivision(divisionId)
+        && isAdmin()
+        && isValidDivisionState(incoming())
+        && incoming().division == existing().division
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['classModeEnabled', 'activeTeacherId', 'activeSubject', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['allStudentsBreakCode', 'allStudentsBreakActive', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    match /timetableSlots/{slotId} {
+      allow get: if isValidId(slotId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(slotId)
+        && isAdmin()
+        && isValidTimetableSlot(incoming())
+        && slotId == (incoming().day + '_' + incoming().period + '_' + incoming().division)
+        && exists(/databases/$(database)/documents/teachers/$(incoming().teacherId))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(slotId)
+        && isAdmin()
+        && isValidTimetableSlot(incoming())
+        && incoming().day == existing().day
+        && incoming().period == existing().period
+        && incoming().division == existing().division
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/teachers/$(incoming().teacherId))
+        && incoming().diff(existing()).affectedKeys().hasOnly(['teacherId', 'teacherName', 'subject', 'room', 'updatedAt']);
+      allow delete: if isValidId(slotId) && isAdmin();
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isAdmin()
+        && isValidAuditLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

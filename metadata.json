@@ -1,0 +1,6 @@
+{
+  "name": "FocusGuard Admin",
+  "description": "FocusGuard institutional administration portal for managing student logins, teacher logins, clash-free master timetables, and live division monitoring across Divisions A–F.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
