@@ -11,15 +11,15 @@ import {
 import {
   DAYS,
   DIVISIONS,
-  PERIODS,
   type AdminModule,
   type DayCode,
   type DivisionStateRecord,
-  type PeriodCode,
+  type PeriodConfig,
   type StudentRecord,
   type TeacherRecord,
   type TimetableSlotRecord,
 } from '../types/focusguard';
+import { time24ToDecimalHour } from '../utils/timeFormat';
 import { auditMasterTimetable } from '../utils/timetableClash';
 import { LoginLogoutCircle } from './LoginLogoutCircle';
 
@@ -28,20 +28,14 @@ interface DashboardHomeViewProps {
   students: StudentRecord[];
   teachers: TeacherRecord[];
   timetableSlots: TimetableSlotRecord[];
+  periods: PeriodConfig[];
   loading: boolean;
   onNavigate: (module: AdminModule) => void;
 }
 
-const PERIOD_END_HOURS: Record<PeriodCode, number> = {
-  P1: 10,
-  P2: 11,
-  P3: 12.25,
-  P4: 13.25,
-  P5: 15,
-  P6: 16,
-};
-
-function getInitialScheduleWindow(): { day: DayCode; upcomingMinPeriodIdx: number } {
+function getInitialScheduleWindow(
+  periods: PeriodConfig[]
+): { day: DayCode; upcomingMinPeriodIdx: number } {
   const now = new Date();
   const jsDay = now.getDay();
   const hourDecimal = now.getHours() + now.getMinutes() / 60;
@@ -53,7 +47,9 @@ function getInitialScheduleWindow(): { day: DayCode; upcomingMinPeriodIdx: numbe
   const dayMap: DayCode[] = ['MON', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   const currentDay = dayMap[jsDay] ?? 'MON';
 
-  const nextPeriodIdx = PERIODS.findIndex((p) => hourDecimal < PERIOD_END_HOURS[p.code]);
+  const nextPeriodIdx = periods.findIndex(
+    (p) => hourDecimal < time24ToDecimalHour(p.endTime)
+  );
   if (nextPeriodIdx === -1) {
     const currentIdx = DAYS.findIndex((d) => d.code === currentDay);
     const nextDay = DAYS[(currentIdx + 1) % DAYS.length].code;
@@ -68,10 +64,11 @@ export function DashboardHomeView({
   students,
   teachers,
   timetableSlots,
+  periods,
   loading,
   onNavigate,
 }: DashboardHomeViewProps) {
-  const initialWindow = useMemo(() => getInitialScheduleWindow(), []);
+  const initialWindow = useMemo(() => getInitialScheduleWindow(periods), [periods]);
   const [selectedDay, setSelectedDay] = useState<DayCode>(initialWindow.day);
   const [showAllDayPeriods, setShowAllDayPeriods] = useState(false);
 
@@ -115,7 +112,7 @@ export function DashboardHomeView({
   }, [divisions, students]);
 
   const upcomingSlots = useMemo(() => {
-    const periodOrder = new Map(PERIODS.map((p, idx) => [p.code, idx]));
+    const periodOrder = new Map(periods.map((p, idx) => [p.code, idx]));
     const minIdx =
       !showAllDayPeriods && selectedDay === initialWindow.day
         ? initialWindow.upcomingMinPeriodIdx
@@ -132,7 +129,7 @@ export function DashboardHomeView({
         if (pDiff !== 0) return pDiff;
         return a.division.localeCompare(b.division);
       });
-  }, [timetableSlots, selectedDay, showAllDayPeriods, initialWindow]);
+  }, [timetableSlots, periods, selectedDay, showAllDayPeriods, initialWindow]);
 
   const teacherAllocation = useMemo(() => {
     const slotsByTeacher = new Map<string, TimetableSlotRecord[]>();
@@ -382,7 +379,7 @@ export function DashboardHomeView({
                 <Clock className="w-3.5 h-3.5" />
                 {showAllDayPeriods
                   ? 'Showing all periods for today'
-                  : `Showing upcoming periods from ${PERIODS[initialWindow.upcomingMinPeriodIdx].code} onward`}
+                  : `Showing upcoming periods from ${periods[initialWindow.upcomingMinPeriodIdx]?.code ?? 'P1'} onward`}
               </span>
               <button
                 type="button"
@@ -426,7 +423,8 @@ export function DashboardHomeView({
                 </thead>
                 <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800 text-sm">
                   {upcomingSlots.slice(0, 12).map((slot) => {
-                    const periodMeta = PERIODS.find((p) => p.code === slot.period);
+                    const periodMeta = periods.find((p) => p.code === slot.period);
+                    const displayTime = slot.customTime || periodMeta?.time;
                     return (
                       <tr
                         key={slot.id}
@@ -434,9 +432,9 @@ export function DashboardHomeView({
                       >
                         <td className="py-2.5 px-4 font-mono text-xs text-black dark:text-white whitespace-nowrap">
                           <span className="font-semibold">{slot.period}</span>
-                          {periodMeta && (
+                          {displayTime && (
                             <span className="text-neutral-500 dark:text-neutral-400 ml-1.5 tabular-nums">
-                              {periodMeta.time}
+                              {displayTime}
                             </span>
                           )}
                         </td>

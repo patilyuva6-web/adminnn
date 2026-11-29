@@ -34,18 +34,28 @@ import { TeacherManagerView } from './components/TeacherManagerView';
 import { TimetableView } from './components/TimetableView';
 import { auth, db, FIREBASE_PROJECT_ID, handleFirestoreError, OperationType } from './lib/firebase';
 import {
+  CLASS_TIMES_UPDATED_EVENT,
   ensureConnectedAppsInitialized,
   ensureDivisionsInitialized,
   ensureMissingEcosystemDocs,
+  ensurePeriodSchedulesInitialized,
 } from './services/firestoreAdmin';
+import {
+  loadLocalPeriodScheduleOverrides,
+  loadLocalSlotCustomTimes,
+  type CustomSlotTimeEntry,
+} from './services/periodTimeStore';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
   DIVISIONS,
+  PERIODS,
   type AdminModule,
   type AuditLogRecord,
   type ConnectedAppRecord,
   type DivisionScheduleRecord,
   type DivisionStateRecord,
+  type PeriodConfig,
+  type PeriodScheduleRecord,
   type RoleLinkRecord,
   type StudentRecord,
   type StudentSessionRecord,
@@ -144,6 +154,13 @@ function FocusGuardWorkspace() {
   const [roleLinks, setRoleLinks] = useState<RoleLinkRecord[]>([]);
   const [studentSessions, setStudentSessions] = useState<StudentSessionRecord[]>([]);
   const [divisionSchedules, setDivisionSchedules] = useState<DivisionScheduleRecord[]>([]);
+  const [periodSchedules, setPeriodSchedules] = useState<PeriodScheduleRecord[]>([]);
+  const [localPeriodOverrides, setLocalPeriodOverrides] = useState<
+    Partial<Record<PeriodConfig['code'], PeriodConfig>>
+  >(loadLocalPeriodScheduleOverrides);
+  const [slotCustomTimes, setSlotCustomTimes] = useState<Record<string, CustomSlotTimeEntry>>(
+    loadLocalSlotCustomTimes
+  );
   const [dataLoading, setDataLoading] = useState(true);
 
   const [studentAddSignal, setStudentAddSignal] = useState(0);
@@ -200,6 +217,15 @@ function FocusGuardWorkspace() {
   }, []);
 
   useEffect(() => {
+    const syncLocalTimes = () => {
+      setLocalPeriodOverrides(loadLocalPeriodScheduleOverrides());
+      setSlotCustomTimes(loadLocalSlotCustomTimes());
+    };
+    window.addEventListener(CLASS_TIMES_UPDATED_EVENT, syncLocalTimes);
+    return () => window.removeEventListener(CLASS_TIMES_UPDATED_EVENT, syncLocalTimes);
+  }, []);
+
+  useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthLoading(false);
@@ -228,13 +254,15 @@ function FocusGuardWorkspace() {
       setRoleLinks([]);
       setStudentSessions([]);
       setDivisionSchedules([]);
+      setPeriodSchedules([]);
       return;
     }
 
     setDataLoading(true);
     let initializedDivs = false;
     let initializedApps = false;
-    let pendingLoads = 9;
+    let initializedPeriods = false;
+    let pendingLoads = 10;
     const markLoaded = () => {
       pendingLoads = Math.max(0, pendingLoads - 1);
       if (pendingLoads === 0) setDataLoading(false);
@@ -365,6 +393,26 @@ function FocusGuardWorkspace() {
       (error) => handleFirestoreError(error, OperationType.LIST, 'divisionSchedules')
     );
 
+    const unsubPeriodSchedules = onSnapshot(
+      collection(db, 'periodSchedules'),
+      (snap) => {
+        const rows = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<PeriodScheduleRecord, 'id'>),
+        })) as PeriodScheduleRecord[];
+        setPeriodSchedules(rows);
+        if (!initializedPeriods && rows.length < PERIODS.length) {
+          initializedPeriods = true;
+          void ensurePeriodSchedulesInitialized(rows);
+        }
+        markLoaded();
+      },
+      () => {
+        // Fallback to local period schedules if periodSchedules rules are not yet deployed
+        markLoaded();
+      }
+    );
+
     return () => {
       unsubDivisions();
       unsubStudents();
@@ -375,6 +423,7 @@ function FocusGuardWorkspace() {
       unsubRoleLinks();
       unsubStudentSessions();
       unsubDivisionSchedules();
+      unsubPeriodSchedules();
     };
   }, [user, isAuthorizedAdmin]);
 
@@ -431,6 +480,36 @@ function FocusGuardWorkspace() {
       };
     });
   }, [students, studentSessions]);
+
+  const resolvedPeriods = useMemo<PeriodConfig[]>(() => {
+    const firestoreByCode = new Map(periodSchedules.map((p) => [p.code, p]));
+    return PERIODS.map((def) => {
+      const local = localPeriodOverrides[def.code];
+      const remote = firestoreByCode.get(def.code);
+      const chosen = local ?? remote ?? def;
+      return {
+        code: def.code,
+        label: chosen.label || def.label,
+        startTime: chosen.startTime || def.startTime,
+        endTime: chosen.endTime || def.endTime,
+        time: chosen.time || def.time,
+      };
+    });
+  }, [periodSchedules, localPeriodOverrides]);
+
+  const mergedTimetableSlots = useMemo<TimetableSlotRecord[]>(() => {
+    if (Object.keys(slotCustomTimes).length === 0) return timetableSlots;
+    return timetableSlots.map((slot) => {
+      const custom = slotCustomTimes[slot.id];
+      if (!custom) return slot;
+      return {
+        ...slot,
+        customStartTime: custom.startTime,
+        customEndTime: custom.endTime,
+        customTime: custom.time,
+      };
+    });
+  }, [timetableSlots, slotCustomTimes]);
 
   const handleSignOut = async () => {
     await signOut(auth);
@@ -783,7 +862,8 @@ function FocusGuardWorkspace() {
                 divisions={divisions}
                 students={liveMergedStudents}
                 teachers={teachers}
-                timetableSlots={timetableSlots}
+                timetableSlots={mergedTimetableSlots}
+                periods={resolvedPeriods}
                 loading={dataLoading}
                 onNavigate={setActiveModule}
               />
@@ -811,7 +891,7 @@ function FocusGuardWorkspace() {
             {activeModule === 'teachers' && (
               <TeacherManagerView
                 teachers={teachers}
-                timetableSlots={timetableSlots}
+                timetableSlots={mergedTimetableSlots}
                 loading={dataLoading}
                 onNotify={notify}
                 openAddSignal={teacherAddSignal}
@@ -820,8 +900,9 @@ function FocusGuardWorkspace() {
 
             {activeModule === 'timetable' && (
               <TimetableView
-                slots={timetableSlots}
+                slots={mergedTimetableSlots}
                 teachers={teachers}
+                periods={resolvedPeriods}
                 loading={dataLoading}
                 onNotify={notify}
                 openAssignSignal={timetableAssignSignal}
@@ -836,7 +917,7 @@ function FocusGuardWorkspace() {
                 divisionSchedules={divisionSchedules}
                 students={liveMergedStudents}
                 teachers={teachers}
-                timetableSlots={timetableSlots}
+                timetableSlots={mergedTimetableSlots}
                 loading={dataLoading}
                 onNotify={notify}
                 openLinkSignal={appLinkSignal}

@@ -14,13 +14,28 @@ export const DAYS: readonly { code: DayCode; label: string }[] = [
 ] as const;
 
 export type PeriodCode = 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'P6';
-export const PERIODS: readonly { code: PeriodCode; label: string; time: string }[] = [
-  { code: 'P1', label: 'Period 1', time: '09:00 – 10:00' },
-  { code: 'P2', label: 'Period 2', time: '10:00 – 11:00' },
-  { code: 'P3', label: 'Period 3', time: '11:15 – 12:15' },
-  { code: 'P4', label: 'Period 4', time: '12:15 – 13:15' },
-  { code: 'P5', label: 'Period 5', time: '14:00 – 15:00' },
-  { code: 'P6', label: 'Period 6', time: '15:00 – 16:00' },
+export const PERIOD_CODES: readonly PeriodCode[] = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'] as const;
+
+export interface PeriodConfig {
+  code: PeriodCode;
+  label: string;
+  startTime: string;
+  endTime: string;
+  time: string;
+}
+
+export interface PeriodScheduleRecord extends PeriodConfig {
+  id: PeriodCode;
+  updatedAt: Timestamp | null;
+}
+
+export const PERIODS: readonly PeriodConfig[] = [
+  { code: 'P1', label: 'Period 1', startTime: '09:00', endTime: '10:00', time: '9:00 AM – 10:00 AM' },
+  { code: 'P2', label: 'Period 2', startTime: '10:00', endTime: '11:00', time: '10:00 AM – 11:00 AM' },
+  { code: 'P3', label: 'Period 3', startTime: '11:15', endTime: '12:15', time: '11:15 AM – 12:15 PM' },
+  { code: 'P4', label: 'Period 4', startTime: '12:15', endTime: '13:15', time: '12:15 PM – 1:15 PM' },
+  { code: 'P5', label: 'Period 5', startTime: '14:00', endTime: '15:00', time: '2:00 PM – 3:00 PM' },
+  { code: 'P6', label: 'Period 6', startTime: '15:00', endTime: '16:00', time: '3:00 PM – 4:00 PM' },
 ] as const;
 
 export interface StudentRecord {
@@ -72,6 +87,9 @@ export interface TimetableSlotRecord {
   teacherName: string;
   subject: string;
   room: string;
+  customStartTime?: string;
+  customEndTime?: string;
+  customTime?: string;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
 }
@@ -90,6 +108,7 @@ export type AuditAction =
   | 'TIMETABLE_SLOT_CREATED'
   | 'TIMETABLE_SLOT_UPDATED'
   | 'TIMETABLE_SLOT_DELETED'
+  | 'TIMETABLE_TIMES_UPDATED'
   | 'DIVISION_CLASS_MODE_CHANGED'
   | 'DIVISION_BREAK_CODE_UPDATED'
   | 'CONNECTED_APP_UPDATED'
@@ -103,6 +122,7 @@ export type AuditTargetType =
   | 'student'
   | 'teacher'
   | 'timetableSlot'
+  | 'periodSchedule'
   | 'division'
   | 'connectedApp'
   | 'roleLink';
@@ -167,6 +187,7 @@ export interface DivisionScheduleSlotSummary {
   teacherName: string;
   subject: string;
   room: string;
+  classTime?: string;
 }
 
 export interface DivisionScheduleRecord {

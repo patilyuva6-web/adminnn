@@ -1,6 +1,20 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
-import { deleteTimetableSlot, saveTimetableSlot } from '../services/firestoreAdmin';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  deleteTimetableSlot,
+  savePeriodSchedules,
+  saveTimetableSlot,
+} from '../services/firestoreAdmin';
 import {
   DAYS,
   DIVISIONS,
@@ -8,22 +22,114 @@ import {
   type DayCode,
   type DivisionId,
   type PeriodCode,
+  type PeriodConfig,
   type TeacherRecord,
   type TimetableSlotRecord,
 } from '../types/focusguard';
+import {
+  formatTimeRange12h,
+  time12PartsTo24,
+  time24To12Parts,
+  time24ToMinutes,
+  type Meridiem,
+} from '../utils/timeFormat';
 import { auditMasterTimetable, checkSlotClashes } from '../utils/timetableClash';
 
 interface TimetableViewProps {
   slots: TimetableSlotRecord[];
   teachers: TeacherRecord[];
+  periods: PeriodConfig[];
   loading: boolean;
   onNotify: (type: 'success' | 'error', message: string) => void;
   openAssignSignal: number;
 }
 
+const HOURS_12 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+const MINUTES_60 = Array.from({ length: 60 }, (_, idx) => idx);
+
+function Time12hPicker({
+  value24,
+  onChange,
+  ariaLabelPrefix,
+}: {
+  value24: string;
+  onChange: (next24: string) => void;
+  ariaLabelPrefix: string;
+}) {
+  const parts = time24To12Parts(value24);
+
+  return (
+    <div className="inline-flex items-center gap-1">
+      <select
+        aria-label={`${ariaLabelPrefix} hour`}
+        value={parts.hour12}
+        onChange={(e) =>
+          onChange(
+            time12PartsTo24({
+              ...parts,
+              hour12: Number(e.target.value),
+            })
+          )
+        }
+        className="px-2 py-1.5 text-xs font-mono bg-white dark:bg-black text-black dark:text-white border border-neutral-300 dark:border-neutral-700 rounded-md"
+      >
+        {HOURS_12.map((h) => (
+          <option key={h} value={h}>
+            {h}
+          </option>
+        ))}
+      </select>
+      <span className="text-xs font-mono text-neutral-500 dark:text-neutral-400">:</span>
+      <select
+        aria-label={`${ariaLabelPrefix} minute`}
+        value={parts.minute}
+        onChange={(e) =>
+          onChange(
+            time12PartsTo24({
+              ...parts,
+              minute: Number(e.target.value),
+            })
+          )
+        }
+        className="px-2 py-1.5 text-xs font-mono bg-white dark:bg-black text-black dark:text-white border border-neutral-300 dark:border-neutral-700 rounded-md"
+      >
+        {MINUTES_60.map((m) => (
+          <option key={m} value={m}>
+            {String(m).padStart(2, '0')}
+          </option>
+        ))}
+      </select>
+      <select
+        aria-label={`${ariaLabelPrefix} AM or PM`}
+        value={parts.meridiem}
+        onChange={(e) =>
+          onChange(
+            time12PartsTo24({
+              ...parts,
+              meridiem: e.target.value as Meridiem,
+            })
+          )
+        }
+        className="px-2 py-1.5 text-xs font-mono font-semibold bg-white dark:bg-black text-black dark:text-white border border-neutral-300 dark:border-neutral-700 rounded-md"
+      >
+        <option value="AM">AM</option>
+        <option value="PM">PM</option>
+      </select>
+    </div>
+  );
+}
+
+interface PeriodDraft {
+  code: PeriodCode;
+  label: string;
+  startTime: string;
+  endTime: string;
+}
+
 export function TimetableView({
   slots,
   teachers,
+  periods,
   loading,
   onNotify,
   openAssignSignal,
@@ -44,7 +150,20 @@ export function TimetableView({
   const [formTeacherId, setFormTeacherId] = useState('');
   const [formSubject, setFormSubject] = useState('');
   const [formRoom, setFormRoom] = useState('');
+  const [useCustomSlotTime, setUseCustomSlotTime] = useState(false);
+  const [formCustomStart, setFormCustomStart] = useState('09:00');
+  const [formCustomEnd, setFormCustomEnd] = useState('10:00');
   const [submitting, setSubmitting] = useState(false);
+
+  const [timeModalOpen, setTimeModalOpen] = useState(false);
+  const [focusedPeriodCode, setFocusedPeriodCode] = useState<PeriodCode | null>(null);
+  const [periodDrafts, setPeriodDrafts] = useState<PeriodDraft[]>([]);
+  const [savingTimes, setSavingTimes] = useState(false);
+
+  const periodByCode = useMemo(
+    () => new Map(periods.map((p) => [p.code, p])),
+    [periods]
+  );
 
   const sortedTeachers = useMemo(
     () => [...teachers].sort((a, b) => a.name.localeCompare(b.name)),
@@ -81,6 +200,8 @@ export function TimetableView({
       .filter((slot) => {
         const divLabel = `division ${slot.division}`.toLowerCase();
         const divShort = `div ${slot.division}`.toLowerCase();
+        const periodMeta = periodByCode.get(slot.period);
+        const displayTime = (slot.customTime || periodMeta?.time || '').toLowerCase();
         const matchesDivision =
           slot.division.toLowerCase() === q || divLabel.includes(q) || divShort.includes(q);
         const matchesText =
@@ -89,7 +210,8 @@ export function TimetableView({
           slot.subject.toLowerCase().includes(q) ||
           slot.room.toLowerCase().includes(q) ||
           slot.day.toLowerCase().includes(q) ||
-          slot.period.toLowerCase().includes(q);
+          slot.period.toLowerCase().includes(q) ||
+          displayTime.includes(q);
         return matchesText || matchesDivision;
       })
       .sort((a, b) => {
@@ -99,7 +221,7 @@ export function TimetableView({
         if (periodDiff !== 0) return periodDiff;
         return a.division.localeCompare(b.division);
       });
-  }, [slots, search]);
+  }, [slots, search, periodByCode]);
 
   const liveClashStatus = useMemo(
     () =>
@@ -131,12 +253,72 @@ export function TimetableView({
     return map;
   }, [slots, formDay, formPeriod, formDivision, editingSlot]);
 
+  const openEditTimesModal = (focusCode: PeriodCode | null = null) => {
+    setFocusedPeriodCode(focusCode);
+    setPeriodDrafts(
+      periods.map((p) => ({
+        code: p.code,
+        label: p.label,
+        startTime: p.startTime,
+        endTime: p.endTime,
+      }))
+    );
+    setTimeModalOpen(true);
+  };
+
+  const closeEditTimesModal = () => {
+    if (savingTimes) return;
+    setTimeModalOpen(false);
+    setFocusedPeriodCode(null);
+  };
+
+  const handleResetDefaultTimes = () => {
+    setPeriodDrafts(
+      PERIODS.map((p) => ({
+        code: p.code,
+        label: p.label,
+        startTime: p.startTime,
+        endTime: p.endTime,
+      }))
+    );
+  };
+
+  const periodDraftErrors = useMemo(() => {
+    const map = new Map<PeriodCode, string>();
+    for (const draft of periodDrafts) {
+      if (time24ToMinutes(draft.startTime) >= time24ToMinutes(draft.endTime)) {
+        map.set(draft.code, 'Start time must be earlier than end time.');
+      }
+    }
+    return map;
+  }, [periodDrafts]);
+
+  const handleSaveClassTimes = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (periodDraftErrors.size > 0) {
+      onNotify('error', 'Fix invalid period time ranges before saving.');
+      return;
+    }
+    setSavingTimes(true);
+    try {
+      await savePeriodSchedules(periodDrafts);
+      onNotify('success', 'Class timings updated in AM/PM format across all timetables.');
+      setTimeModalOpen(false);
+      setFocusedPeriodCode(null);
+    } catch (error) {
+      onNotify('error', error instanceof Error ? error.message : 'Failed to update class times.');
+    } finally {
+      setSavingTimes(false);
+    }
+  };
+
   const openCreateModal = (day: DayCode, period: PeriodCode, division: DivisionId) => {
     const existing = slotIndex.get(`${day}_${period}_${division}`);
     if (existing) {
       openEditModal(existing);
       return;
     }
+    const periodMeta = periodByCode.get(period) ?? PERIODS[0];
     setEditingSlot(null);
     setFormDay(day);
     setFormPeriod(period);
@@ -155,10 +337,15 @@ export function TimetableView({
     setFormTeacherId(firstFreeTeacher?.teacherId ?? '');
     setFormSubject('');
     setFormRoom('');
+    setUseCustomSlotTime(false);
+    setFormCustomStart(periodMeta.startTime);
+    setFormCustomEnd(periodMeta.endTime);
     setModalOpen(true);
   };
 
   const openEditModal = (slot: TimetableSlotRecord) => {
+    const periodMeta = periodByCode.get(slot.period) ?? PERIODS[0];
+    const hasCustom = Boolean(slot.customStartTime && slot.customEndTime);
     setEditingSlot(slot);
     setFormDay(slot.day);
     setFormPeriod(slot.period);
@@ -166,6 +353,9 @@ export function TimetableView({
     setFormTeacherId(slot.teacherId);
     setFormSubject(slot.subject);
     setFormRoom(slot.room);
+    setUseCustomSlotTime(hasCustom);
+    setFormCustomStart(slot.customStartTime ?? periodMeta.startTime);
+    setFormCustomEnd(slot.customEndTime ?? periodMeta.endTime);
     setModalOpen(true);
   };
 
@@ -175,10 +365,17 @@ export function TimetableView({
     setEditingSlot(null);
   };
 
+  const customSlotTimeInvalid =
+    useCustomSlotTime && time24ToMinutes(formCustomStart) >= time24ToMinutes(formCustomEnd);
+
   const handleSaveSlot = async (e: React.FormEvent) => {
     e.preventDefault();
     if (liveClashStatus.hasClash) {
       onNotify('error', 'Resolve the highlighted teacher or division clash before saving.');
+      return;
+    }
+    if (customSlotTimeInvalid) {
+      onNotify('error', 'Custom class start time must be earlier than end time.');
       return;
     }
     const teacher = teachers.find((t) => t.teacherId === formTeacherId);
@@ -198,6 +395,8 @@ export function TimetableView({
           teacherName: teacher.name,
           subject: formSubject,
           room: formRoom,
+          customStartTime: useCustomSlotTime ? formCustomStart : undefined,
+          customEndTime: useCustomSlotTime ? formCustomEnd : undefined,
         },
         editingSlot?.id ?? null
       );
@@ -231,6 +430,32 @@ export function TimetableView({
       setSubmitting(false);
     }
   };
+
+  const selectedPeriodMeta = periodByCode.get(formPeriod) ?? PERIODS[0];
+
+  const renderPeriodHeaderCell = (p: PeriodConfig) => (
+    <td className="py-3 px-4 align-top bg-neutral-50/70 dark:bg-neutral-900/50">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-xs font-bold text-black dark:text-white">{p.code}</span>
+        <button
+          type="button"
+          onClick={() => openEditTimesModal(p.code)}
+          title={`Edit ${p.code} class time`}
+          aria-label={`Edit ${p.code} class time`}
+          className="p-1 text-neutral-500 dark:text-neutral-400 hover:text-black dark:hover:text-white rounded hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+        >
+          <Pencil className="w-3 h-3" />
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={() => openEditTimesModal(p.code)}
+        className="text-left font-mono text-[11px] text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white tabular-nums mt-0.5 cursor-pointer"
+      >
+        {p.time}
+      </button>
+    </td>
+  );
 
   return (
     <div className="space-y-5">
@@ -368,15 +593,26 @@ export function TimetableView({
           )}
         </div>
 
-        <button
-          type="button"
-          disabled={teachers.length === 0}
-          onClick={() => openCreateModal(selectedDay, 'P1', selectedDivision)}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          Assign Timetable Slot
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => openEditTimesModal(null)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-black dark:text-white bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-900 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Clock className="w-3.5 h-3.5" />
+            Edit Class Times
+          </button>
+
+          <button
+            type="button"
+            disabled={teachers.length === 0}
+            onClick={() => openCreateModal(selectedDay, 'P1', selectedDivision)}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            Assign Timetable Slot
+          </button>
+        </div>
       </div>
 
       {/* Empty Teacher Warning */}
@@ -397,7 +633,10 @@ export function TimetableView({
         <div className="bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
           <div className="px-5 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 flex items-center justify-between gap-3">
             <span className="text-xs font-medium text-black dark:text-white">
-              Showing <span className="font-mono font-semibold text-black dark:text-white">{filteredSlots.length}</span>{' '}
+              Showing{' '}
+              <span className="font-mono font-semibold text-black dark:text-white">
+                {filteredSlots.length}
+              </span>{' '}
               matching timetable assignment(s) across Divisions A–F
             </span>
             <button
@@ -427,14 +666,18 @@ export function TimetableView({
                 </thead>
                 <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800 text-sm">
                   {filteredSlots.map((slot) => {
-                    const periodMeta = PERIODS.find((p) => p.code === slot.period);
+                    const periodMeta = periodByCode.get(slot.period);
+                    const displayTime = slot.customTime || periodMeta?.time;
                     return (
-                      <tr key={slot.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-900/70 transition-colors">
+                      <tr
+                        key={slot.id}
+                        className="hover:bg-neutral-50 dark:hover:bg-neutral-900/70 transition-colors"
+                      >
                         <td className="py-2.5 px-4 font-mono text-xs text-black dark:text-white whitespace-nowrap">
                           <span className="font-semibold">{slot.day}</span> · {slot.period}
-                          {periodMeta && (
+                          {displayTime && (
                             <span className="text-neutral-500 dark:text-neutral-400 ml-1.5 tabular-nums">
-                              ({periodMeta.time})
+                              ({displayTime})
                             </span>
                           )}
                         </td>
@@ -445,7 +688,9 @@ export function TimetableView({
                           <div className="text-sm font-medium text-black dark:text-white">
                             {slot.teacherName}
                           </div>
-                          <div className="text-xs font-mono text-neutral-500 dark:text-neutral-400">{slot.teacherId}</div>
+                          <div className="text-xs font-mono text-neutral-500 dark:text-neutral-400">
+                            {slot.teacherId}
+                          </div>
                         </td>
                         <td className="py-2.5 px-4 text-sm text-black dark:text-white">{slot.subject}</td>
                         <td className="py-2.5 px-4 font-mono text-xs text-neutral-600 dark:text-neutral-400">
@@ -477,7 +722,7 @@ export function TimetableView({
           <table className="w-full text-left border-collapse min-w-[960px]">
             <thead>
               <tr className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs font-semibold text-black dark:text-white">
-                <th className="py-3 px-4 w-36">Period · {selectedDay}</th>
+                <th className="py-3 px-4 w-44">Period · {selectedDay}</th>
                 {DIVISIONS.map((div) => (
                   <th key={div} className="py-3 px-3 border-l border-neutral-200 dark:border-neutral-800">
                     Division {div}
@@ -486,14 +731,9 @@ export function TimetableView({
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-              {PERIODS.map((p) => (
+              {periods.map((p) => (
                 <tr key={p.code}>
-                  <td className="py-3 px-4 align-top bg-neutral-50/70 dark:bg-neutral-900/50">
-                    <div className="font-mono text-xs font-bold text-black dark:text-white">{p.code}</div>
-                    <div className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums mt-0.5">
-                      {p.time}
-                    </div>
-                  </td>
+                  {renderPeriodHeaderCell(p)}
                   {DIVISIONS.map((div) => {
                     const slot = slotIndex.get(`${selectedDay}_${p.code}_${div}`);
                     return (
@@ -517,6 +757,12 @@ export function TimetableView({
                               {slot.teacherId}
                               {slot.room ? ` · ${slot.room}` : ''}
                             </div>
+                            {slot.customTime && (
+                              <div className="inline-flex items-center gap-1 text-[10px] font-mono text-black dark:text-white mt-1 tabular-nums">
+                                <Clock className="w-2.5 h-2.5 shrink-0" />
+                                {slot.customTime}
+                              </div>
+                            )}
                           </button>
                         ) : (
                           <button
@@ -542,7 +788,7 @@ export function TimetableView({
           <table className="w-full text-left border-collapse min-w-[960px]">
             <thead>
               <tr className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs font-semibold text-black dark:text-white">
-                <th className="py-3 px-4 w-36">Period · Div {selectedDivision}</th>
+                <th className="py-3 px-4 w-44">Period · Div {selectedDivision}</th>
                 {DAYS.map((d) => (
                   <th key={d.code} className="py-3 px-3 border-l border-neutral-200 dark:border-neutral-800">
                     {d.label}
@@ -551,14 +797,9 @@ export function TimetableView({
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-              {PERIODS.map((p) => (
+              {periods.map((p) => (
                 <tr key={p.code}>
-                  <td className="py-3 px-4 align-top bg-neutral-50/70 dark:bg-neutral-900/50">
-                    <div className="font-mono text-xs font-bold text-black dark:text-white">{p.code}</div>
-                    <div className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums mt-0.5">
-                      {p.time}
-                    </div>
-                  </td>
+                  {renderPeriodHeaderCell(p)}
                   {DAYS.map((d) => {
                     const slot = slotIndex.get(`${d.code}_${p.code}_${selectedDivision}`);
                     return (
@@ -582,6 +823,12 @@ export function TimetableView({
                               {slot.teacherId}
                               {slot.room ? ` · ${slot.room}` : ''}
                             </div>
+                            {slot.customTime && (
+                              <div className="inline-flex items-center gap-1 text-[10px] font-mono text-black dark:text-white mt-1 tabular-nums">
+                                <Clock className="w-2.5 h-2.5 shrink-0" />
+                                {slot.customTime}
+                              </div>
+                            )}
                           </button>
                         ) : (
                           <button
@@ -607,7 +854,7 @@ export function TimetableView({
           <table className="w-full text-left border-collapse min-w-[960px]">
             <thead>
               <tr className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs font-semibold text-black dark:text-white">
-                <th className="py-3 px-4 w-36">Period · Faculty</th>
+                <th className="py-3 px-4 w-44">Period · Faculty</th>
                 {DAYS.map((d) => (
                   <th key={d.code} className="py-3 px-3 border-l border-neutral-200 dark:border-neutral-800">
                     {d.label}
@@ -616,14 +863,9 @@ export function TimetableView({
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-              {PERIODS.map((p) => (
+              {periods.map((p) => (
                 <tr key={p.code}>
-                  <td className="py-3 px-4 align-top bg-neutral-50/70 dark:bg-neutral-900/50">
-                    <div className="font-mono text-xs font-bold text-black dark:text-white">{p.code}</div>
-                    <div className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums mt-0.5">
-                      {p.time}
-                    </div>
-                  </td>
+                  {renderPeriodHeaderCell(p)}
                   {DAYS.map((d) => {
                     const teacherSlots = slots.filter(
                       (s) =>
@@ -652,6 +894,12 @@ export function TimetableView({
                             <div className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 mt-1 truncate">
                               {primarySlot.room || 'Room unassigned'}
                             </div>
+                            {primarySlot.customTime && (
+                              <div className="inline-flex items-center gap-1 text-[10px] font-mono text-black dark:text-white mt-1 tabular-nums">
+                                <Clock className="w-2.5 h-2.5 shrink-0" />
+                                {primarySlot.customTime}
+                              </div>
+                            )}
                           </button>
                         ) : (
                           <div className="h-16 flex items-center justify-center text-xs text-neutral-400 dark:text-neutral-600">
@@ -665,6 +913,137 @@ export function TimetableView({
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Edit Master Period Class Times Modal (AM / PM) */}
+      {timeModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 dark:bg-black/80">
+          <div className="w-full max-w-2xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-black dark:text-white">
+                  Edit Class Times (AM / PM)
+                </h3>
+                <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
+                  Configure start and end times for Periods P1–P6 across all divisions A–F
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeEditTimesModal}
+                className="p-1.5 text-neutral-500 dark:text-neutral-400 hover:text-black dark:hover:text-white rounded-md cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveClassTimes} className="p-6 space-y-4">
+              <div className="divide-y divide-neutral-200 dark:divide-neutral-800 border border-neutral-200 dark:border-neutral-800 rounded-lg max-h-[60vh] overflow-y-auto">
+                {periodDrafts.map((draft, idx) => {
+                  const err = periodDraftErrors.get(draft.code);
+                  const isFocused = focusedPeriodCode === draft.code;
+                  return (
+                    <div
+                      key={draft.code}
+                      className={`p-3.5 space-y-2 ${
+                        isFocused
+                          ? 'bg-neutral-100 dark:bg-neutral-900'
+                          : 'bg-white dark:bg-neutral-950'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 min-w-28">
+                          <span className="font-mono text-xs font-bold text-black dark:text-white">
+                            {draft.code}
+                          </span>
+                          <span className="text-xs text-neutral-600 dark:text-neutral-400">
+                            {draft.label}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[11px] font-medium text-neutral-600 dark:text-neutral-400">
+                              Start
+                            </span>
+                            <Time12hPicker
+                              value24={draft.startTime}
+                              ariaLabelPrefix={`${draft.code} start`}
+                              onChange={(next24) =>
+                                setPeriodDrafts((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx ? { ...item, startTime: next24 } : item
+                                  )
+                                )
+                              }
+                            />
+                          </div>
+
+                          <span className="text-xs text-neutral-400">–</span>
+
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[11px] font-medium text-neutral-600 dark:text-neutral-400">
+                              End
+                            </span>
+                            <Time12hPicker
+                              value24={draft.endTime}
+                              ariaLabelPrefix={`${draft.code} end`}
+                              onChange={(next24) =>
+                                setPeriodDrafts((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx ? { ...item, endTime: next24 } : item
+                                  )
+                                )
+                              }
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-mono tabular-nums text-neutral-600 dark:text-neutral-400">
+                          Display: {formatTimeRange12h(draft.startTime, draft.endTime)}
+                        </span>
+                        {err && (
+                          <span className="font-medium text-black dark:text-white">{err}</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  disabled={savingTimes}
+                  onClick={handleResetDefaultTimes}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-black dark:text-white bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-900 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Reset Defaults
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={closeEditTimesModal}
+                    className="px-4 py-2 text-xs font-medium text-black dark:text-white bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingTimes || periodDraftErrors.size > 0}
+                    className="px-4 py-2 text-xs font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 disabled:opacity-50 cursor-pointer"
+                  >
+                    {savingTimes ? 'Saving...' : 'Save Class Times'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
@@ -687,7 +1066,7 @@ export function TimetableView({
               </button>
             </div>
 
-            <form onSubmit={handleSaveSlot} className="p-6 space-y-4">
+            <form onSubmit={handleSaveSlot} className="p-6 space-y-4 max-h-[85vh] overflow-y-auto">
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-black dark:text-white mb-1">Day</label>
@@ -708,10 +1087,18 @@ export function TimetableView({
                   <label className="block text-xs font-medium text-black dark:text-white mb-1">Period</label>
                   <select
                     value={formPeriod}
-                    onChange={(e) => setFormPeriod(e.target.value as PeriodCode)}
+                    onChange={(e) => {
+                      const nextPeriod = e.target.value as PeriodCode;
+                      setFormPeriod(nextPeriod);
+                      if (!useCustomSlotTime) {
+                        const meta = periodByCode.get(nextPeriod) ?? PERIODS[0];
+                        setFormCustomStart(meta.startTime);
+                        setFormCustomEnd(meta.endTime);
+                      }
+                    }}
                     className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-black text-black dark:text-white border border-neutral-300 dark:border-neutral-700 rounded-lg"
                   >
-                    {PERIODS.map((p) => (
+                    {periods.map((p) => (
                       <option key={p.code} value={p.code}>
                         {p.code} ({p.time})
                       </option>
@@ -735,6 +1122,61 @@ export function TimetableView({
                     ))}
                   </select>
                 </div>
+              </div>
+
+              {/* Class Time Override (AM / PM) */}
+              <div className="p-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-black dark:text-white cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={useCustomSlotTime}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setUseCustomSlotTime(checked);
+                        if (checked && !editingSlot?.customStartTime) {
+                          setFormCustomStart(selectedPeriodMeta.startTime);
+                          setFormCustomEnd(selectedPeriodMeta.endTime);
+                        }
+                      }}
+                      className="rounded border-neutral-400 dark:border-neutral-600 accent-black dark:accent-white"
+                    />
+                    Edit class time for this slot (AM / PM)
+                  </label>
+
+                  <span className="text-[11px] font-mono tabular-nums text-neutral-600 dark:text-neutral-400">
+                    {useCustomSlotTime
+                      ? formatTimeRange12h(formCustomStart, formCustomEnd)
+                      : `Default: ${selectedPeriodMeta.time}`}
+                  </span>
+                </div>
+
+                {useCustomSlotTime && (
+                  <div className="pt-1 flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] text-neutral-600 dark:text-neutral-400">Start</span>
+                      <Time12hPicker
+                        value24={formCustomStart}
+                        ariaLabelPrefix="Slot class start"
+                        onChange={setFormCustomStart}
+                      />
+                    </div>
+                    <span className="text-xs text-neutral-400">–</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] text-neutral-600 dark:text-neutral-400">End</span>
+                      <Time12hPicker
+                        value24={formCustomEnd}
+                        ariaLabelPrefix="Slot class end"
+                        onChange={setFormCustomEnd}
+                      />
+                    </div>
+                    {customSlotTimeInvalid && (
+                      <p className="w-full text-[11px] font-medium text-black dark:text-white">
+                        Start time must be earlier than end time.
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -849,7 +1291,9 @@ export function TimetableView({
                   </button>
                   <button
                     type="submit"
-                    disabled={submitting || liveClashStatus.hasClash || !formTeacherId}
+                    disabled={
+                      submitting || liveClashStatus.hasClash || customSlotTimeInvalid || !formTeacherId
+                    }
                     className="px-4 py-2 text-xs font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 disabled:opacity-50 cursor-pointer"
                   >
                     {submitting ? 'Saving...' : 'Save Assignment'}

@@ -12,6 +12,7 @@ import {
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   DIVISIONS,
+  PERIODS,
   type AuditAction,
   type AuditCategory,
   type AuditTargetType,
@@ -23,6 +24,8 @@ import {
   type DivisionScheduleSlotSummary,
   type DivisionStateRecord,
   type PeriodCode,
+  type PeriodConfig,
+  type PeriodScheduleRecord,
   type RoleLinkRecord,
   type StudentRecord,
   type StudentSessionRecord,
@@ -33,6 +36,21 @@ import {
   hashCredentialPassword,
   normalizeIdentifier,
 } from '../utils/crypto';
+import { formatTimeRange12h, isValidTime24, time24ToMinutes } from '../utils/timeFormat';
+import {
+  loadLocalPeriodSchedules,
+  loadLocalSlotCustomTimes,
+  saveLocalPeriodSchedules,
+  saveLocalSlotCustomTimes,
+} from './periodTimeStore';
+
+export const CLASS_TIMES_UPDATED_EVENT = 'focusguard:class-times-updated';
+
+function emitClassTimesUpdated(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(CLASS_TIMES_UPDATED_EVENT));
+  }
+}
 
 const DEFAULT_CONNECTED_APPS: readonly {
   appId: ConnectedAppId;
@@ -104,13 +122,36 @@ function queueAuditLog(
   });
 }
 
-async function syncDivisionScheduleDoc(division: DivisionId): Promise<void> {
+async function getPeriodTimeMap(): Promise<Map<PeriodCode, string>> {
+  const local = loadLocalPeriodSchedules();
+  const map = new Map<PeriodCode, string>(local.map((p) => [p.code, p.time]));
+  try {
+    const snap = await getDocs(collection(db, 'periodSchedules'));
+    for (const d of snap.docs) {
+      const data = d.data() as Partial<PeriodConfig>;
+      if (data.code && data.time) {
+        map.set(data.code, data.time);
+      }
+    }
+  } catch {
+    // Fallback to local/default PERIODS if periodSchedules rules are not deployed
+  }
+  return map;
+}
+
+async function syncDivisionScheduleDoc(
+  division: DivisionId,
+  periodTimeMap?: Map<PeriodCode, string>
+): Promise<void> {
+  const resolvedPeriodMap = periodTimeMap ?? (await getPeriodTimeMap());
+  const localCustomTimes = loadLocalSlotCustomTimes();
   const slotsSnap = await getDocs(
     query(collection(db, 'timetableSlots'), where('division', '==', division))
   );
   const slots: DivisionScheduleSlotSummary[] = slotsSnap.docs
     .map((d) => {
       const data = d.data() as Omit<TimetableSlotRecord, 'id'>;
+      const customTime = localCustomTimes[d.id]?.time || data.customTime;
       return {
         slotId: d.id,
         day: data.day,
@@ -119,6 +160,7 @@ async function syncDivisionScheduleDoc(division: DivisionId): Promise<void> {
         teacherName: data.teacherName,
         subject: data.subject,
         room: data.room ?? '',
+        classTime: customTime || resolvedPeriodMap.get(data.period) || '',
       };
     })
     .slice(0, 36);
@@ -413,6 +455,8 @@ export async function syncEcosystemSnapshots(
       }
     }
 
+    const periodTimeMap = await getPeriodTimeMap();
+
     for (const div of DIVISIONS) {
       const divSlots: DivisionScheduleSlotSummary[] = timetableSlots
         .filter((slot) => slot.division === div)
@@ -425,6 +469,7 @@ export async function syncEcosystemSnapshots(
           teacherName: slot.teacherName,
           subject: slot.subject,
           room: slot.room ?? '',
+          classTime: slot.customTime || periodTimeMap.get(slot.period) || '',
         }));
 
       const schedRef = doc(db, 'divisionSchedules', div);
@@ -512,6 +557,8 @@ export async function ensureMissingEcosystemDocs(
       await commitIfFull();
     }
 
+    const periodTimeMap = await getPeriodTimeMap();
+
     for (const div of missingDivisions) {
       const divSlots: DivisionScheduleSlotSummary[] = timetableSlots
         .filter((slot) => slot.division === div)
@@ -524,6 +571,7 @@ export async function ensureMissingEcosystemDocs(
           teacherName: slot.teacherName,
           subject: slot.subject,
           room: slot.room ?? '',
+          classTime: slot.customTime || periodTimeMap.get(slot.period) || '',
         }));
 
       batch.set(doc(db, 'divisionSchedules', div), {
@@ -1114,6 +1162,103 @@ export async function updateDivisionBreakCode(
   }
 }
 
+export async function ensurePeriodSchedulesInitialized(
+  existingPeriods: PeriodScheduleRecord[]
+): Promise<void> {
+  const existingSet = new Set(existingPeriods.map((p) => p.code));
+  const missing = PERIODS.filter((p) => !existingSet.has(p.code));
+  if (missing.length === 0) return;
+
+  try {
+    const batch = writeBatch(db);
+    for (const p of missing) {
+      batch.set(doc(db, 'periodSchedules', p.code), {
+        code: p.code,
+        label: p.label,
+        startTime: p.startTime,
+        endTime: p.endTime,
+        time: p.time,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  } catch {
+    // Ignore if periodSchedules rules are not yet deployed on this Firebase project
+  }
+}
+
+export async function savePeriodSchedules(
+  periods: { code: PeriodCode; label: string; startTime: string; endTime: string }[]
+): Promise<void> {
+  const normalized: PeriodConfig[] = periods.map((p) => {
+    const startTime = p.startTime.trim();
+    const endTime = p.endTime.trim();
+    if (!isValidTime24(startTime) || !isValidTime24(endTime)) {
+      throw new Error(`${p.code} must have valid start and end times.`);
+    }
+    if (time24ToMinutes(startTime) >= time24ToMinutes(endTime)) {
+      throw new Error(`${p.code} start time must be earlier than end time.`);
+    }
+    return {
+      code: p.code,
+      label: p.label.trim().slice(0, 40) || p.code,
+      startTime,
+      endTime,
+      time: formatTimeRange12h(startTime, endTime),
+    };
+  });
+
+  saveLocalPeriodSchedules(normalized);
+  emitClassTimesUpdated();
+
+  const periodTimeMap = new Map<PeriodCode, string>(normalized.map((p) => [p.code, p.time]));
+
+  try {
+    const existingSnap = await getDocs(collection(db, 'periodSchedules'));
+    const existingSet = new Set(existingSnap.docs.map((d) => d.id));
+    const batch = writeBatch(db);
+
+    for (const p of normalized) {
+      const ref = doc(db, 'periodSchedules', p.code);
+      if (existingSet.has(p.code)) {
+        batch.update(ref, {
+          label: p.label,
+          startTime: p.startTime,
+          endTime: p.endTime,
+          time: p.time,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(ref, {
+          code: p.code,
+          label: p.label,
+          startTime: p.startTime,
+          endTime: p.endTime,
+          time: p.time,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    queueAuditLog(batch, {
+      action: 'TIMETABLE_TIMES_UPDATED',
+      category: 'timetable',
+      targetType: 'periodSchedule',
+      targetId: 'P1_P6',
+      summary: `Updated class schedule timings (${normalized.map((p) => `${p.code}: ${p.time}`).join('; ')}).`,
+    });
+    await batch.commit();
+  } catch {
+    // Saved locally even if periodSchedules collection rules have not been deployed yet
+  }
+
+  try {
+    await Promise.all(DIVISIONS.map((div) => syncDivisionScheduleDoc(div, periodTimeMap)));
+  } catch {
+    // Non-fatal if divisionSchedules sync fails
+  }
+}
+
 export async function saveTimetableSlot(
   input: {
     day: DayCode;
@@ -1123,6 +1268,8 @@ export async function saveTimetableSlot(
     teacherName: string;
     subject: string;
     room: string;
+    customStartTime?: string;
+    customEndTime?: string;
   },
   previousSlotId?: string | null
 ): Promise<void> {
@@ -1133,6 +1280,41 @@ export async function saveTimetableSlot(
   if (subject.length < 2) {
     throw new Error('Subject name must be at least 2 characters.');
   }
+
+  const hasCustomTime = Boolean(input.customStartTime && input.customEndTime);
+  let customStartTime: string | undefined;
+  let customEndTime: string | undefined;
+  let customTime: string | undefined;
+
+  if (hasCustomTime) {
+    const sTime = input.customStartTime!.trim();
+    const eTime = input.customEndTime!.trim();
+    if (!isValidTime24(sTime) || !isValidTime24(eTime)) {
+      throw new Error('Custom class time must have valid start and end times.');
+    }
+    if (time24ToMinutes(sTime) >= time24ToMinutes(eTime)) {
+      throw new Error('Class start time must be earlier than end time.');
+    }
+    customStartTime = sTime;
+    customEndTime = eTime;
+    customTime = formatTimeRange12h(sTime, eTime);
+  }
+
+  const customTimesMap = loadLocalSlotCustomTimes();
+  if (previousSlotId && previousSlotId !== slotId) {
+    delete customTimesMap[previousSlotId];
+  }
+  if (customStartTime && customEndTime && customTime) {
+    customTimesMap[slotId] = {
+      startTime: customStartTime,
+      endTime: customEndTime,
+      time: customTime,
+    };
+  } else {
+    delete customTimesMap[slotId];
+  }
+  saveLocalSlotCustomTimes(customTimesMap);
+  emitClassTimesUpdated();
 
   try {
     const batch = writeBatch(db);
@@ -1149,7 +1331,9 @@ export async function saveTimetableSlot(
         category: 'timetable',
         targetType: 'timetableSlot',
         targetId: slotId,
-        summary: `Updated timetable ${slotId}: ${teacherName} (${input.teacherId}) — ${subject}.`,
+        summary: `Updated timetable ${slotId}: ${teacherName} (${input.teacherId}) — ${subject}${
+          customTime ? ` (${customTime})` : ''
+        }.`,
       });
     } else if (previousSlotId && previousSlotId !== slotId) {
       batch.delete(doc(db, 'timetableSlots', previousSlotId));
@@ -1169,7 +1353,9 @@ export async function saveTimetableSlot(
         category: 'timetable',
         targetType: 'timetableSlot',
         targetId: slotId,
-        summary: `Reassigned timetable from ${previousSlotId} to ${slotId}: ${teacherName} — ${subject}.`,
+        summary: `Reassigned timetable from ${previousSlotId} to ${slotId}: ${teacherName} — ${subject}${
+          customTime ? ` (${customTime})` : ''
+        }.`,
       });
     } else {
       batch.set(doc(db, 'timetableSlots', slotId), {
@@ -1188,7 +1374,9 @@ export async function saveTimetableSlot(
         category: 'timetable',
         targetType: 'timetableSlot',
         targetId: slotId,
-        summary: `Assigned ${teacherName} (${input.teacherId}) to Division ${input.division} (${input.day} ${input.period}) — ${subject}.`,
+        summary: `Assigned ${teacherName} (${input.teacherId}) to Division ${input.division} (${input.day} ${input.period}) — ${subject}${
+          customTime ? ` (${customTime})` : ''
+        }.`,
       });
     }
     await batch.commit();
@@ -1205,6 +1393,13 @@ export async function saveTimetableSlot(
 }
 
 export async function deleteTimetableSlot(slotId: string): Promise<void> {
+  const customTimesMap = loadLocalSlotCustomTimes();
+  if (customTimesMap[slotId]) {
+    delete customTimesMap[slotId];
+    saveLocalSlotCustomTimes(customTimesMap);
+    emitClassTimesUpdated();
+  }
+
   try {
     const batch = writeBatch(db);
     batch.delete(doc(db, 'timetableSlots', slotId));

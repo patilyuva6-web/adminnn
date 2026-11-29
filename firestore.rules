@@ -77,6 +77,10 @@ service cloud.firestore {
       return period is string && period in ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'];
     }
 
+    function isValidTime24(val) {
+      return val is string && val.size() == 5 && val.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
     function isValidConnectedAppId(appId) {
       return appId is string && appId in ['teacher_apk', 'student_apk', 'teacher_website'];
     }
@@ -96,6 +100,7 @@ service cloud.firestore {
         'TIMETABLE_SLOT_CREATED',
         'TIMETABLE_SLOT_UPDATED',
         'TIMETABLE_SLOT_DELETED',
+        'TIMETABLE_TIMES_UPDATED',
         'DIVISION_CLASS_MODE_CHANGED',
         'DIVISION_BREAK_CODE_UPDATED',
         'CONNECTED_APP_UPDATED',
@@ -189,7 +194,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'day', 'period', 'division', 'teacherId', 'teacherName',
-          'subject', 'room', 'createdAt', 'updatedAt'
+          'subject', 'room', 'customStartTime', 'customEndTime', 'customTime',
+          'createdAt', 'updatedAt'
         ])
         && isValidDay(data.day)
         && isValidPeriod(data.period)
@@ -198,7 +204,21 @@ service cloud.firestore {
         && data.teacherName is string && data.teacherName.size() >= 2 && data.teacherName.size() <= 120
         && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 120
         && data.room is string && data.room.size() <= 40
+        && (!('customStartTime' in data) || isValidTime24(data.customStartTime))
+        && (!('customEndTime' in data) || isValidTime24(data.customEndTime))
+        && (!('customTime' in data) || (data.customTime is string && data.customTime.size() <= 40))
         && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPeriodSchedule(data) {
+      return data.keys().hasAll(['code', 'label', 'startTime', 'endTime', 'time', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'label', 'startTime', 'endTime', 'time', 'updatedAt'])
+        && isValidPeriod(data.code)
+        && data.label is string && data.label.size() >= 2 && data.label.size() <= 40
+        && isValidTime24(data.startTime)
+        && isValidTime24(data.endTime)
+        && data.time is string && data.time.size() >= 5 && data.time.size() <= 40
         && data.updatedAt is timestamp;
     }
 
@@ -213,7 +233,7 @@ service cloud.firestore {
         ])
         && isValidAuditAction(data.action)
         && data.category is string && data.category in ['student', 'teacher', 'timetable', 'division', 'monitor', 'apps']
-        && data.targetType is string && data.targetType in ['student', 'teacher', 'timetableSlot', 'division', 'connectedApp', 'roleLink']
+        && data.targetType is string && data.targetType in ['student', 'teacher', 'timetableSlot', 'periodSchedule', 'division', 'connectedApp', 'roleLink']
         && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 64
         && data.summary is string && data.summary.size() >= 4 && data.summary.size() <= 240
         && data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128
@@ -415,7 +435,10 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && exists(/databases/$(database)/documents/teachers/$(incoming().teacherId))
-        && incoming().diff(existing()).affectedKeys().hasOnly(['teacherId', 'teacherName', 'subject', 'room', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'teacherId', 'teacherName', 'subject', 'room',
+          'customStartTime', 'customEndTime', 'customTime', 'updatedAt'
+        ]);
       allow delete: if isValidId(slotId) && isAdmin();
     }
 
@@ -527,6 +550,24 @@ service cloud.firestore {
         && incoming().division == existing().division
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['slots', 'slotCount', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /periodSchedules/{periodId} {
+      allow get: if isValidPeriod(periodId) && (isAdmin() || hasActiveRoleLink());
+      allow list: if isAdmin();
+      allow create: if isValidPeriod(periodId)
+        && isAdmin()
+        && isValidPeriodSchedule(incoming())
+        && periodId == incoming().code
+        && incoming().updatedAt == request.time;
+      allow update: if isValidPeriod(periodId)
+        && isAdmin()
+        && isValidPeriodSchedule(incoming())
+        && periodId == incoming().code
+        && incoming().code == existing().code
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'startTime', 'endTime', 'time', 'updatedAt']);
       allow delete: if false;
     }
   }

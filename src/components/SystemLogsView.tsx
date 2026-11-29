@@ -24,6 +24,7 @@ const ACTION_META: Record<
   TIMETABLE_SLOT_CREATED: { label: 'Timetable Slot Assigned', tone: 'info' },
   TIMETABLE_SLOT_UPDATED: { label: 'Timetable Slot Updated', tone: 'info' },
   TIMETABLE_SLOT_DELETED: { label: 'Timetable Slot Removed', tone: 'danger' },
+  TIMETABLE_TIMES_UPDATED: { label: 'Class Times Updated', tone: 'info' },
   DIVISION_CLASS_MODE_CHANGED: { label: 'Class Mode Toggled', tone: 'info' },
   DIVISION_BREAK_CODE_UPDATED: { label: 'Division Break Code Updated', tone: 'neutral' },
   CONNECTED_APP_UPDATED: { label: 'Connected App Updated', tone: 'info' },
@@ -305,9 +306,10 @@ export function SystemLogsView({ logs, loading }: SystemLogsViewProps) {
                       <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-neutral-600 dark:text-neutral-400 whitespace-nowrap">
                         {createdDate
                           ? `${createdDate.toLocaleDateString()} · ${createdDate.toLocaleTimeString([], {
-                              hour: '2-digit',
+                              hour: 'numeric',
                               minute: '2-digit',
                               second: '2-digit',
+                              hour12: true,
                             })}`
                           : 'Pending sync'}
                       </td>

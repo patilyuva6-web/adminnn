@@ -286,6 +286,25 @@
           "description": "Classroom or lab identifier.",
           "maxLength": 40
         },
+        "customStartTime": {
+          "type": "string",
+          "description": "Optional slot-specific start time in 24-hour HH:MM format.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "customEndTime": {
+          "type": "string",
+          "description": "Optional slot-specific end time in 24-hour HH:MM format.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "customTime": {
+          "type": "string",
+          "description": "Optional slot-specific formatted 12-hour AM/PM time range.",
+          "maxLength": 40
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -331,6 +350,7 @@
             "TIMETABLE_SLOT_CREATED",
             "TIMETABLE_SLOT_UPDATED",
             "TIMETABLE_SLOT_DELETED",
+            "TIMETABLE_TIMES_UPDATED",
             "DIVISION_CLASS_MODE_CHANGED",
             "DIVISION_BREAK_CODE_UPDATED",
             "CONNECTED_APP_UPDATED",
@@ -348,7 +368,7 @@
         "targetType": {
           "type": "string",
           "description": "Type of record modified by the admin.",
-          "enum": ["student", "teacher", "timetableSlot", "division", "connectedApp", "roleLink"]
+          "enum": ["student", "teacher", "timetableSlot", "periodSchedule", "division", "connectedApp", "roleLink"]
         },
         "targetId": {
           "type": "string",
@@ -589,6 +609,50 @@
         }
       },
       "required": ["division", "slots", "slotCount", "updatedAt"]
+    },
+    "PeriodSchedule": {
+      "title": "PeriodSchedule",
+      "description": "Editable class bell timing for a period (P1-P6) stored in 24-hour HH:MM and formatted in 12-hour AM/PM.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Period identifier from P1 to P6.",
+          "enum": ["P1", "P2", "P3", "P4", "P5", "P6"]
+        },
+        "label": {
+          "type": "string",
+          "description": "Display label for the period.",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Period start time in 24-hour HH:MM format.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Period end time in 24-hour HH:MM format.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "time": {
+          "type": "string",
+          "description": "Formatted 12-hour AM/PM class time range.",
+          "minLength": 5,
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["code", "label", "startTime", "endTime", "time", "updatedAt"]
     }
   },
   "firestore": {
@@ -631,6 +695,10 @@
     "/divisionSchedules/{divisionId}": {
       "schema": { "$ref": "#/entities/DivisionSchedule" },
       "description": "Synced weekly timetable snapshots per division A-F for connected apps."
+    },
+    "/periodSchedules/{periodId}": {
+      "schema": { "$ref": "#/entities/PeriodSchedule" },
+      "description": "Editable class time schedules (AM/PM) for periods P1-P6."
     }
   }
 }
