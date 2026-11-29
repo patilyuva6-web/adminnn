@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { collection, doc, getDoc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import {
@@ -12,6 +12,7 @@ import {
   GraduationCap,
   History,
   LayoutDashboard,
+  Link2,
   LogOut,
   Menu,
   MonitorCheck,
@@ -23,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { AdminAuthGate } from './components/AdminAuthGate';
+import { ConnectedAppsView } from './components/ConnectedAppsView';
 import { DashboardHomeView } from './components/DashboardHomeView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MonitorView } from './components/MonitorView';
@@ -31,14 +33,22 @@ import { SystemLogsView } from './components/SystemLogsView';
 import { TeacherManagerView } from './components/TeacherManagerView';
 import { TimetableView } from './components/TimetableView';
 import { auth, db, FIREBASE_PROJECT_ID, handleFirestoreError, OperationType } from './lib/firebase';
-import { ensureDivisionsInitialized } from './services/firestoreAdmin';
+import {
+  ensureConnectedAppsInitialized,
+  ensureDivisionsInitialized,
+  ensureMissingEcosystemDocs,
+} from './services/firestoreAdmin';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
   DIVISIONS,
   type AdminModule,
   type AuditLogRecord,
+  type ConnectedAppRecord,
+  type DivisionScheduleRecord,
   type DivisionStateRecord,
+  type RoleLinkRecord,
   type StudentRecord,
+  type StudentSessionRecord,
   type TeacherRecord,
   type TimetableSlotRecord,
 } from './types/focusguard';
@@ -101,6 +111,12 @@ const NAV_ITEMS: {
     icon: CalendarClock,
   },
   {
+    id: 'apps',
+    label: 'Connected Apps',
+    title: 'Connected Apps & Sync',
+    icon: Link2,
+  },
+  {
     id: 'logs',
     label: 'System Logs',
     title: 'System Audit Logs',
@@ -124,11 +140,17 @@ function FocusGuardWorkspace() {
   const [teachers, setTeachers] = useState<TeacherRecord[]>([]);
   const [timetableSlots, setTimetableSlots] = useState<TimetableSlotRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [connectedApps, setConnectedApps] = useState<ConnectedAppRecord[]>([]);
+  const [roleLinks, setRoleLinks] = useState<RoleLinkRecord[]>([]);
+  const [studentSessions, setStudentSessions] = useState<StudentSessionRecord[]>([]);
+  const [divisionSchedules, setDivisionSchedules] = useState<DivisionScheduleRecord[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
 
   const [studentAddSignal, setStudentAddSignal] = useState(0);
   const [teacherAddSignal, setTeacherAddSignal] = useState(0);
   const [timetableAssignSignal, setTimetableAssignSignal] = useState(0);
+  const [appLinkSignal, setAppLinkSignal] = useState(0);
+  const autoBackfillInFlight = useRef(false);
 
   useLayoutEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -202,12 +224,17 @@ function FocusGuardWorkspace() {
       setTeachers([]);
       setTimetableSlots([]);
       setAuditLogs([]);
+      setConnectedApps([]);
+      setRoleLinks([]);
+      setStudentSessions([]);
+      setDivisionSchedules([]);
       return;
     }
 
     setDataLoading(true);
     let initializedDivs = false;
-    let pendingLoads = 5;
+    let initializedApps = false;
+    let pendingLoads = 9;
     const markLoaded = () => {
       pendingLoads = Math.max(0, pendingLoads - 1);
       if (pendingLoads === 0) setDataLoading(false);
@@ -282,14 +309,128 @@ function FocusGuardWorkspace() {
       (error) => handleFirestoreError(error, OperationType.LIST, 'auditLogs')
     );
 
+    const unsubConnectedApps = onSnapshot(
+      collection(db, 'connectedApps'),
+      (snap) => {
+        const rows = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<ConnectedAppRecord, 'id'>),
+        })) as ConnectedAppRecord[];
+        setConnectedApps(rows);
+        if (!initializedApps && rows.length < 3) {
+          initializedApps = true;
+          void ensureConnectedAppsInitialized(rows);
+        }
+        markLoaded();
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'connectedApps')
+    );
+
+    const unsubRoleLinks = onSnapshot(
+      collection(db, 'roleLinks'),
+      (snap) => {
+        const rows = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<RoleLinkRecord, 'id'>),
+        })) as RoleLinkRecord[];
+        setRoleLinks(rows);
+        markLoaded();
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'roleLinks')
+    );
+
+    const unsubStudentSessions = onSnapshot(
+      collection(db, 'studentSessions'),
+      (snap) => {
+        const rows = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<StudentSessionRecord, 'id'>),
+        })) as StudentSessionRecord[];
+        setStudentSessions(rows);
+        markLoaded();
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'studentSessions')
+    );
+
+    const unsubDivisionSchedules = onSnapshot(
+      collection(db, 'divisionSchedules'),
+      (snap) => {
+        const rows = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<DivisionScheduleRecord, 'id'>),
+        })) as DivisionScheduleRecord[];
+        setDivisionSchedules(rows);
+        markLoaded();
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'divisionSchedules')
+    );
+
     return () => {
       unsubDivisions();
       unsubStudents();
       unsubTeachers();
       unsubTimetable();
       unsubAuditLogs();
+      unsubConnectedApps();
+      unsubRoleLinks();
+      unsubStudentSessions();
+      unsubDivisionSchedules();
     };
   }, [user, isAuthorizedAdmin]);
+
+  useEffect(() => {
+    if (!user || !isAuthorizedAdmin || dataLoading || autoBackfillInFlight.current) {
+      return;
+    }
+    const sessionSet = new Set(studentSessions.map((s) => s.usn));
+    const scheduleSet = new Set(divisionSchedules.map((d) => d.division));
+    const hasMissingSessions = students.some((s) => !sessionSet.has(s.usn));
+    const hasMissingSchedules = DIVISIONS.some((div) => !scheduleSet.has(div));
+
+    if (!hasMissingSessions && !hasMissingSchedules) {
+      return;
+    }
+
+    autoBackfillInFlight.current = true;
+    void ensureMissingEcosystemDocs(
+      students,
+      timetableSlots,
+      studentSessions,
+      divisionSchedules,
+      roleLinks
+    ).finally(() => {
+      autoBackfillInFlight.current = false;
+    });
+  }, [
+    user,
+    isAuthorizedAdmin,
+    dataLoading,
+    students,
+    timetableSlots,
+    studentSessions,
+    divisionSchedules,
+    roleLinks,
+  ]);
+
+  const liveMergedStudents = useMemo(() => {
+    if (studentSessions.length === 0) return students;
+    const sessionByUsn = new Map<string, StudentSessionRecord>();
+    for (const session of studentSessions) {
+      sessionByUsn.set(session.usn, session);
+    }
+    return students.map((student) => {
+      const live = sessionByUsn.get(student.usn);
+      if (!live) return student;
+      return {
+        ...student,
+        isLoggedIn: live.isLoggedIn,
+        deviceLabel: live.deviceLabel,
+        breakCode: live.breakCode,
+        breakCodeActive: live.breakCodeActive,
+        lastActiveAt: live.lastActiveAt ?? student.lastActiveAt,
+      };
+    });
+  }, [students, studentSessions]);
 
   const handleSignOut = async () => {
     await signOut(auth);
@@ -304,7 +445,7 @@ function FocusGuardWorkspace() {
           d?.classModeEnabled ? 'Class Mode Active' : 'Standby'
         },${d?.allStudentsBreakCode ?? '0000'},${d?.allStudentsBreakActive ? 'Active' : 'Off'}`;
       }),
-      ...students
+      ...liveMergedStudents
         .slice()
         .sort((a, b) => a.division.localeCompare(b.division) || a.usn.localeCompare(b.usn))
         .map(
@@ -366,6 +507,8 @@ function FocusGuardWorkspace() {
       setTeacherAddSignal((n) => n + 1);
     } else if (activeModule === 'timetable') {
       setTimetableAssignSignal((n) => n + 1);
+    } else if (activeModule === 'apps') {
+      setAppLinkSignal((n) => n + 1);
     } else if (activeModule === 'logs') {
       handleExportAuditCsv();
     }
@@ -377,7 +520,7 @@ function FocusGuardWorkspace() {
         <button
           type="button"
           onClick={handlePrimaryHeaderAction}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-700 dark:bg-blue-600 rounded-lg hover:bg-blue-800 dark:hover:bg-blue-500 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <MonitorCheck className="w-3.5 h-3.5" />
           Open Live Monitor
@@ -389,7 +532,7 @@ function FocusGuardWorkspace() {
         <button
           type="button"
           onClick={handlePrimaryHeaderAction}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-black dark:text-white bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-900 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Download className="w-3.5 h-3.5" />
           Export Break Codes CSV
@@ -402,7 +545,7 @@ function FocusGuardWorkspace() {
           type="button"
           disabled={auditLogs.length === 0}
           onClick={handlePrimaryHeaderAction}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-black dark:text-white bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Download className="w-3.5 h-3.5" />
           Export Audit CSV
@@ -414,7 +557,7 @@ function FocusGuardWorkspace() {
         <button
           type="button"
           onClick={handlePrimaryHeaderAction}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-700 dark:bg-blue-600 rounded-lg hover:bg-blue-800 dark:hover:bg-blue-500 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
           Add Student
@@ -426,10 +569,23 @@ function FocusGuardWorkspace() {
         <button
           type="button"
           onClick={handlePrimaryHeaderAction}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-700 dark:bg-blue-600 rounded-lg hover:bg-blue-800 dark:hover:bg-blue-500 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
           Add Teacher
+        </button>
+      );
+    }
+    if (activeModule === 'apps') {
+      return (
+        <button
+          type="button"
+          disabled={teachers.length === 0 && students.length === 0}
+          onClick={handlePrimaryHeaderAction}
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          Link Client Account
         </button>
       );
     }
@@ -438,7 +594,7 @@ function FocusGuardWorkspace() {
         type="button"
         disabled={teachers.length === 0}
         onClick={handlePrimaryHeaderAction}
-        className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-700 dark:bg-blue-600 rounded-lg hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
       >
         <Plus className="w-3.5 h-3.5" />
         Assign Slot
@@ -447,22 +603,22 @@ function FocusGuardWorkspace() {
   };
 
   const renderSidebarProfileSection = () => (
-    <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+    <div className="p-4 border-t border-neutral-200 dark:border-neutral-800 space-y-3">
       <div className="px-1">
-        <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+        <div className="text-xs font-semibold text-black dark:text-white truncate">
           {user?.displayName || 'Administrator'}
         </div>
-        <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{user?.email}</div>
-        <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500 mt-1">
+        <div className="text-xs text-neutral-600 dark:text-neutral-400 truncate">{user?.email}</div>
+        <div className="text-[11px] font-mono text-neutral-500 dark:text-neutral-500 mt-1">
           Project: {FIREBASE_PROJECT_ID}
         </div>
       </div>
 
-      {/* Theme Mode Toggle */}
+      {/* Two-Option Theme Mode Toggle (Light / Dark) */}
       <div
         role="group"
         aria-label="Theme appearance"
-        className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg"
+        className="grid grid-cols-2 gap-1 p-1 bg-neutral-100 dark:bg-neutral-900 rounded-lg border border-neutral-200 dark:border-neutral-800"
       >
         <button
           type="button"
@@ -470,8 +626,8 @@ function FocusGuardWorkspace() {
           aria-pressed={theme === 'light'}
           className={`inline-flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
             theme === 'light'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              ? 'bg-black text-white shadow-xs'
+              : 'text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-neutral-800'
           }`}
         >
           <Sun className="w-3.5 h-3.5" />
@@ -483,8 +639,8 @@ function FocusGuardWorkspace() {
           aria-pressed={theme === 'dark'}
           className={`inline-flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
             theme === 'dark'
-              ? 'bg-slate-900 text-slate-100 shadow-xs'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              ? 'bg-white text-black shadow-xs'
+              : 'text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-neutral-800'
           }`}
         >
           <Moon className="w-3.5 h-3.5" />
@@ -495,7 +651,7 @@ function FocusGuardWorkspace() {
       <button
         type="button"
         onClick={handleSignOut}
-        className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+        className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-black dark:text-white bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
       >
         <LogOut className="w-3.5 h-3.5" />
         Sign Out
@@ -511,14 +667,14 @@ function FocusGuardWorkspace() {
       checkingRole={checkingRole}
       onRefreshAuth={handleRefreshAuth}
     >
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex">
+      <div className="min-h-screen bg-neutral-50 dark:bg-black text-black dark:text-white flex">
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:flex lg:flex-col w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shrink-0">
-          <div className="h-16 px-6 flex items-center gap-2.5 border-b border-slate-200 dark:border-slate-800">
-            <div className="w-7 h-7 rounded-md bg-blue-700 dark:bg-blue-600 text-white flex items-center justify-center shrink-0">
+        <aside className="hidden lg:flex lg:flex-col w-64 bg-white dark:bg-neutral-950 border-r border-neutral-200 dark:border-neutral-800 shrink-0">
+          <div className="h-16 px-6 flex items-center gap-2.5 border-b border-neutral-200 dark:border-neutral-800">
+            <div className="w-7 h-7 rounded-md bg-black dark:bg-white text-white dark:text-black flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4" />
             </div>
-            <span className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight whitespace-nowrap">
+            <span className="text-base font-bold text-black dark:text-white tracking-tight whitespace-nowrap">
               FocusGuard
             </span>
           </div>
@@ -534,8 +690,8 @@ function FocusGuardWorkspace() {
                   onClick={() => setActiveModule(item.id)}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                     isActive
-                      ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100'
+                      ? 'bg-black dark:bg-white text-white dark:text-black'
+                      : 'text-black dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -550,16 +706,16 @@ function FocusGuardWorkspace() {
 
         {/* Mobile Nav Drawer */}
         {mobileNavOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex bg-slate-900/40 dark:bg-black/60">
-            <aside className="w-64 bg-white dark:bg-slate-900 h-full border-r border-slate-200 dark:border-slate-800 flex flex-col">
-              <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
-                <span className="text-base font-bold text-slate-900 dark:text-slate-100">
+          <div className="fixed inset-0 z-50 lg:hidden flex bg-black/50 dark:bg-black/75">
+            <aside className="w-64 bg-white dark:bg-neutral-950 h-full border-r border-neutral-200 dark:border-neutral-800 flex flex-col">
+              <div className="h-16 px-5 flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800">
+                <span className="text-base font-bold text-black dark:text-white">
                   FocusGuard
                 </span>
                 <button
                   type="button"
                   onClick={() => setMobileNavOpen(false)}
-                  className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 rounded-md cursor-pointer"
+                  className="p-1.5 text-black dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900 rounded-md cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -578,8 +734,8 @@ function FocusGuardWorkspace() {
                       }}
                       className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors cursor-pointer ${
                         isActive
-                          ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300'
-                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100'
+                          ? 'bg-black dark:bg-white text-white dark:text-black'
+                          : 'text-black dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900'
                       }`}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
@@ -596,22 +752,22 @@ function FocusGuardWorkspace() {
         {/* Main Workspace */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Top Header */}
-          <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 flex items-center justify-between gap-8 shrink-0">
+          <header className="h-16 bg-white dark:bg-neutral-950 border-b border-neutral-200 dark:border-neutral-800 px-6 flex items-center justify-between gap-8 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
                 aria-label="Open navigation menu"
-                className="lg:hidden p-2 -ml-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 rounded-lg cursor-pointer"
+                className="lg:hidden p-2 -ml-2 text-black dark:text-white rounded-lg cursor-pointer"
               >
                 <Menu className="w-5 h-5" />
               </button>
               <div className="flex items-center gap-2 text-sm truncate">
-                <span className="text-slate-400 dark:text-slate-500 hidden sm:inline">
+                <span className="text-neutral-500 dark:text-neutral-400 hidden sm:inline">
                   FocusGuard Admin
                 </span>
-                <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">/</span>
-                <h1 className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                <span className="text-neutral-300 dark:text-neutral-700 hidden sm:inline">/</span>
+                <h1 className="font-semibold text-black dark:text-white truncate">
                   {activeNav.title}
                 </h1>
               </div>
@@ -625,7 +781,7 @@ function FocusGuardWorkspace() {
             {activeModule === 'dashboard' && (
               <DashboardHomeView
                 divisions={divisions}
-                students={students}
+                students={liveMergedStudents}
                 teachers={teachers}
                 timetableSlots={timetableSlots}
                 loading={dataLoading}
@@ -636,7 +792,7 @@ function FocusGuardWorkspace() {
             {activeModule === 'monitor' && (
               <MonitorView
                 divisions={divisions}
-                students={students}
+                students={liveMergedStudents}
                 teachers={teachers}
                 loading={dataLoading}
                 onNotify={notify}
@@ -645,7 +801,7 @@ function FocusGuardWorkspace() {
 
             {activeModule === 'students' && (
               <StudentManagerView
-                students={students}
+                students={liveMergedStudents}
                 loading={dataLoading}
                 onNotify={notify}
                 openAddSignal={studentAddSignal}
@@ -672,6 +828,21 @@ function FocusGuardWorkspace() {
               />
             )}
 
+            {activeModule === 'apps' && (
+              <ConnectedAppsView
+                connectedApps={connectedApps}
+                roleLinks={roleLinks}
+                studentSessions={studentSessions}
+                divisionSchedules={divisionSchedules}
+                students={liveMergedStudents}
+                teachers={teachers}
+                timetableSlots={timetableSlots}
+                loading={dataLoading}
+                onNotify={notify}
+                openLinkSignal={appLinkSignal}
+              />
+            )}
+
             {activeModule === 'logs' && (
               <SystemLogsView logs={auditLogs} loading={dataLoading} />
             )}
@@ -682,17 +853,17 @@ function FocusGuardWorkspace() {
         {toast && (
           <div
             role="status"
-            className={`fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 ${
+            className={`fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 shadow-sm ${
               toast.type === 'success'
-                ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
-                : 'bg-red-50 dark:bg-red-950/90 border-red-200 dark:border-red-900 text-red-800 dark:text-red-200 shadow-sm'
+                ? 'bg-white dark:bg-neutral-950 border-neutral-300 dark:border-neutral-700 text-black dark:text-white'
+                : 'bg-black dark:bg-white border-black dark:border-white text-white dark:text-black'
             }`}
           >
             <span>{toast.message}</span>
             <button
               type="button"
               onClick={() => setToast(null)}
-              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+              className="opacity-70 hover:opacity-100 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>

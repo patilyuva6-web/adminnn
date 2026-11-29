@@ -332,18 +332,23 @@
             "TIMETABLE_SLOT_UPDATED",
             "TIMETABLE_SLOT_DELETED",
             "DIVISION_CLASS_MODE_CHANGED",
-            "DIVISION_BREAK_CODE_UPDATED"
+            "DIVISION_BREAK_CODE_UPDATED",
+            "CONNECTED_APP_UPDATED",
+            "ROLE_LINK_CREATED",
+            "ROLE_LINK_UPDATED",
+            "ROLE_LINK_DELETED",
+            "ECOSYSTEM_SYNCED"
           ]
         },
         "category": {
           "type": "string",
           "description": "Domain module where the administrative action occurred.",
-          "enum": ["student", "teacher", "timetable", "division", "monitor"]
+          "enum": ["student", "teacher", "timetable", "division", "monitor", "apps"]
         },
         "targetType": {
           "type": "string",
           "description": "Type of record modified by the admin.",
-          "enum": ["student", "teacher", "timetableSlot", "division"]
+          "enum": ["student", "teacher", "timetableSlot", "division", "connectedApp", "roleLink"]
         },
         "targetId": {
           "type": "string",
@@ -386,6 +391,204 @@
         "actorEmail",
         "createdAt"
       ]
+    },
+    "ConnectedApp": {
+      "title": "ConnectedApp",
+      "description": "Connection registration and sync configuration for Teacher APK, Student APK, and Teacher Website.",
+      "type": "object",
+      "properties": {
+        "appId": {
+          "type": "string",
+          "description": "Canonical external client identifier.",
+          "enum": ["teacher_apk", "student_apk", "teacher_website"]
+        },
+        "label": {
+          "type": "string",
+          "description": "Display name of the connected application.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "platform": {
+          "type": "string",
+          "description": "Target client runtime platform.",
+          "enum": ["android", "web"]
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether live Firestore sync is active for this client app."
+        },
+        "targetUrl": {
+          "type": "string",
+          "description": "Android package identifier or hosted website URL.",
+          "maxLength": 240
+        },
+        "minVersion": {
+          "type": "string",
+          "description": "Minimum supported app version string.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "notes": {
+          "type": "string",
+          "description": "Administrator integration notes.",
+          "maxLength": 240
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["appId", "label", "platform", "enabled", "targetUrl", "minVersion", "notes", "updatedAt"]
+    },
+    "RoleLink": {
+      "title": "RoleLink",
+      "description": "Verified Firebase Auth UID binding authorizing Teacher APK, Student APK, or Teacher Website sessions.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the teacher or student user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Authorized ecosystem role.",
+          "enum": ["teacher", "student"]
+        },
+        "entityId": {
+          "type": "string",
+          "description": "Linked Teacher ID or Student USN.",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_-]+$"
+        },
+        "division": {
+          "type": "string",
+          "description": "Student division (A-F) or ALL for teachers.",
+          "enum": ["A", "B", "C", "D", "E", "F", "ALL"]
+        },
+        "label": {
+          "type": "string",
+          "description": "Display label or device note for the linked account.",
+          "maxLength": 120
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether this client account link is active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["uid", "role", "entityId", "division", "label", "enabled", "createdAt", "updatedAt"]
+    },
+    "StudentSession": {
+      "title": "StudentSession",
+      "description": "Credential-free student login state and break code mirror synced with Student APK and Teacher apps.",
+      "type": "object",
+      "properties": {
+        "usn": {
+          "type": "string",
+          "description": "Unique University Seat Number identifier.",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the student.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "division": {
+          "type": "string",
+          "description": "Assigned academic division from A to F.",
+          "enum": ["A", "B", "C", "D", "E", "F"]
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Linked Firebase Auth UID for the student APK session, if bound.",
+          "maxLength": 128
+        },
+        "isLoggedIn": {
+          "type": "boolean",
+          "description": "Live student Login/Logout status."
+        },
+        "deviceLabel": {
+          "type": "string",
+          "description": "Registered terminal or Android device label.",
+          "maxLength": 80
+        },
+        "breakCode": {
+          "type": "string",
+          "description": "Per-student 4-digit break authorization code.",
+          "minLength": 4,
+          "maxLength": 4,
+          "pattern": "^[0-9]{4}$"
+        },
+        "breakCodeActive": {
+          "type": "boolean",
+          "description": "Whether the student's individual break code is currently active."
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest login/logout or heartbeat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "usn",
+        "name",
+        "division",
+        "ownerUid",
+        "isLoggedIn",
+        "deviceLabel",
+        "breakCode",
+        "breakCodeActive",
+        "lastActiveAt",
+        "updatedAt"
+      ]
+    },
+    "DivisionSchedule": {
+      "title": "DivisionSchedule",
+      "description": "Read-optimized weekly timetable bundle per division (A-F) for Student APK, Teacher APK, and Teacher Website.",
+      "type": "object",
+      "properties": {
+        "division": {
+          "type": "string",
+          "description": "Division identifier from A to F.",
+          "enum": ["A", "B", "C", "D", "E", "F"]
+        },
+        "slots": {
+          "type": "array",
+          "description": "Bounded list (max 36) of scheduled timetable slots for this division."
+        },
+        "slotCount": {
+          "type": "integer",
+          "description": "Number of active timetable slots in the division schedule."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["division", "slots", "slotCount", "updatedAt"]
     }
   },
   "firestore": {
@@ -395,11 +598,11 @@
     },
     "/students/{studentId}": {
       "schema": { "$ref": "#/entities/Student" },
-      "description": "Student accounts, division placements (A-F), session states, and 4-digit break codes."
+      "description": "Admin-only student accounts, division placements (A-F), and password hashes."
     },
     "/teachers/{teacherId}": {
       "schema": { "$ref": "#/entities/Teacher" },
-      "description": "Teacher login accounts and department metadata."
+      "description": "Admin-only teacher login accounts, department metadata, and password hashes."
     },
     "/divisions/{divisionId}": {
       "schema": { "$ref": "#/entities/DivisionState" },
@@ -412,6 +615,22 @@
     "/auditLogs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },
       "description": "Append-only audit trail of FocusGuard administrative actions."
+    },
+    "/connectedApps/{appId}": {
+      "schema": { "$ref": "#/entities/ConnectedApp" },
+      "description": "Connected FocusGuard external client apps (teacher_apk, student_apk, teacher_website)."
+    },
+    "/roleLinks/{uid}": {
+      "schema": { "$ref": "#/entities/RoleLink" },
+      "description": "Admin-managed Firebase Auth UID bindings for Teacher and Student client apps."
+    },
+    "/studentSessions/{usn}": {
+      "schema": { "$ref": "#/entities/StudentSession" },
+      "description": "Credential-free live Login/Logout and break code state synced with Student APK and Teacher apps."
+    },
+    "/divisionSchedules/{divisionId}": {
+      "schema": { "$ref": "#/entities/DivisionSchedule" },
+      "description": "Synced weekly timetable snapshots per division A-F for connected apps."
     }
   }
 }

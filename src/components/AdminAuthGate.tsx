@@ -144,11 +144,11 @@ export function AdminAuthGate({
 
   if (authLoading || checkingRole) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8">
-          <div className="h-5 w-40 bg-slate-200 dark:bg-slate-800 rounded animate-pulse mb-3" />
-          <div className="h-4 w-64 bg-slate-100 dark:bg-slate-800/70 rounded animate-pulse mb-6" />
-          <div className="h-10 w-full bg-slate-100 dark:bg-slate-800/70 rounded-lg animate-pulse" />
+      <div className="min-h-screen bg-neutral-50 dark:bg-black flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl p-8">
+          <div className="h-5 w-40 bg-neutral-200 dark:bg-neutral-800 rounded animate-pulse mb-3" />
+          <div className="h-4 w-64 bg-neutral-100 dark:bg-neutral-900 rounded animate-pulse mb-6" />
+          <div className="h-10 w-full bg-neutral-100 dark:bg-neutral-900 rounded-lg animate-pulse" />
         </div>
       </div>
     );
@@ -156,24 +156,24 @@ export function AdminAuthGate({
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8">
+      <div className="min-h-screen bg-neutral-50 dark:bg-black flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl p-8">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-lg bg-blue-700 dark:bg-blue-600 text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-lg bg-black dark:bg-white text-white dark:text-black flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+              <h1 className="text-xl font-bold text-black dark:text-white tracking-tight">
                 FocusGuard Admin
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-neutral-600 dark:text-neutral-400">
                 Institutional Portal · Divisions A–F
               </p>
             </div>
           </div>
 
-          <div className="border-t border-slate-100 dark:border-slate-800 pt-5 mb-5">
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg mb-4">
+          <div className="border-t border-neutral-200 dark:border-neutral-800 pt-5 mb-5">
+            <div className="flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-900 rounded-lg mb-4">
               <button
                 type="button"
                 onClick={() => {
@@ -183,8 +183,8 @@ export function AdminAuthGate({
                 }}
                 className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                   mode === 'signin'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'bg-white dark:bg-black text-black dark:text-white shadow-xs'
+                    : 'text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white'
                 }`}
               >
                 Admin Sign In
@@ -198,15 +198,15 @@ export function AdminAuthGate({
                 }}
                 className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                   mode === 'register'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'bg-white dark:bg-black text-black dark:text-white shadow-xs'
+                    : 'text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white'
                 }`}
               >
                 First-Time Setup
               </button>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-neutral-700 dark:text-neutral-300 leading-relaxed">
               {mode === 'signin' &&
                 'Sign in with your FocusGuard Administrator User ID and password.'}
               {mode === 'register' &&
@@ -217,13 +217,13 @@ export function AdminAuthGate({
           </div>
 
           {authError && (
-            <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-lg text-xs text-red-700 dark:text-red-300 leading-relaxed">
+            <div className="mb-4 p-3 bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg text-xs text-black dark:text-white leading-relaxed">
               {authError}
             </div>
           )}
 
           {authInfo && (
-            <div className="mb-4 p-3 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed">
+            <div className="mb-4 p-3 bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg text-xs text-black dark:text-white leading-relaxed">
               {authInfo}
             </div>
           )}
@@ -241,7 +241,7 @@ export function AdminAuthGate({
             <div>
               <label
                 htmlFor="admin-user-id"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-xs font-medium text-black dark:text-white mb-1"
               >
                 Admin User ID (Email)
               </label>
@@ -253,7 +253,7 @@ export function AdminAuthGate({
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
                 placeholder={BOOTSTRAP_ADMIN_EMAIL}
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg focus:border-blue-700 dark:focus:border-blue-500"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-black text-black dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:border-black dark:focus:border-white"
               />
             </div>
 
@@ -262,7 +262,7 @@ export function AdminAuthGate({
                 <div className="flex items-center justify-between mb-1">
                   <label
                     htmlFor="admin-password"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    className="block text-xs font-medium text-black dark:text-white"
                   >
                     Password
                   </label>
@@ -274,7 +274,7 @@ export function AdminAuthGate({
                         setAuthError(null);
                         setAuthInfo(null);
                       }}
-                      className="text-xs text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                      className="text-xs text-black dark:text-white hover:underline cursor-pointer"
                     >
                       Forgot password?
                     </button>
@@ -290,13 +290,13 @@ export function AdminAuthGate({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter administrator password"
-                    className="w-full pl-3 pr-9 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg focus:border-blue-700 dark:focus:border-blue-500"
+                    className="w-full pl-3 pr-9 py-2 text-sm bg-white dark:bg-black text-black dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:border-black dark:focus:border-white"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-black dark:hover:text-white cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -307,7 +307,7 @@ export function AdminAuthGate({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-blue-700 dark:bg-blue-600 rounded-lg hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
             >
               <Lock className="w-4 h-4" />
               {submitting
@@ -327,16 +327,16 @@ export function AdminAuthGate({
                   setAuthError(null);
                   setAuthInfo(null);
                 }}
-                className="w-full py-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer"
+                className="w-full py-2 text-xs font-medium text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white cursor-pointer"
               >
                 Back to Admin Sign In
               </button>
             )}
           </form>
 
-          <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <div className="mt-6 pt-5 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between text-xs text-neutral-600 dark:text-neutral-400">
             <span>Firestore Project</span>
-            <span className="font-mono text-slate-700 dark:text-slate-300">{FIREBASE_PROJECT_ID}</span>
+            <span className="font-mono text-black dark:text-white">{FIREBASE_PROJECT_ID}</span>
           </div>
         </div>
       </div>
@@ -345,27 +345,27 @@ export function AdminAuthGate({
 
   if (!user.emailVerified) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8">
-          <div className="flex items-center gap-3 text-amber-700 dark:text-amber-400 mb-4">
+      <div className="min-h-screen bg-neutral-50 dark:bg-black flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl p-8">
+          <div className="flex items-center gap-3 text-black dark:text-white mb-4">
             <MailCheck className="w-6 h-6 shrink-0" />
-            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+            <h1 className="text-xl font-bold text-black dark:text-white">
               Verify Administrator Email
             </h1>
           </div>
-          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
+          <p className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed mb-4">
             Signed in as{' '}
-            <span className="font-medium text-slate-900 dark:text-slate-100">{user.email}</span>.
+            <span className="font-medium text-black dark:text-white">{user.email}</span>.
             Verify your email address once so Firestore security rules authorize your admin session.
           </p>
 
           {authError && (
-            <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-lg text-xs text-red-700 dark:text-red-300">
+            <div className="mb-4 p-3 bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg text-xs text-black dark:text-white">
               {authError}
             </div>
           )}
           {authInfo && (
-            <div className="mb-4 p-3 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 rounded-lg text-xs text-emerald-800 dark:text-emerald-300">
+            <div className="mb-4 p-3 bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg text-xs text-black dark:text-white">
               {authInfo}
             </div>
           )}
@@ -375,7 +375,7 @@ export function AdminAuthGate({
               type="button"
               disabled={submitting}
               onClick={handleCheckVerification}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-blue-700 dark:bg-blue-600 rounded-lg hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-60 transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 disabled:opacity-60 transition-colors cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
               I&apos;ve Verified — Refresh Status
@@ -384,14 +384,14 @@ export function AdminAuthGate({
               type="button"
               disabled={submitting}
               onClick={handleResendVerification}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-black dark:text-white bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-900 transition-colors cursor-pointer"
             >
               Resend Verification Email
             </button>
             <button
               type="button"
               onClick={handleSignOut}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-black dark:text-white bg-neutral-100 dark:bg-neutral-900 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               Sign Out
@@ -404,29 +404,29 @@ export function AdminAuthGate({
 
   if (!isAuthorizedAdmin) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8">
-          <div className="flex items-center gap-3 text-red-700 dark:text-red-400 mb-4">
+      <div className="min-h-screen bg-neutral-50 dark:bg-black flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl p-8">
+          <div className="flex items-center gap-3 text-black dark:text-white mb-4">
             <ShieldAlert className="w-6 h-6 shrink-0" />
-            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+            <h1 className="text-xl font-bold text-black dark:text-white">
               Unauthorized Account
             </h1>
           </div>
-          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
+          <p className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed mb-4">
             The signed-in account{' '}
-            <span className="font-medium text-slate-900 dark:text-slate-100">
+            <span className="font-medium text-black dark:text-white">
               {user.email ?? user.uid}
             </span>{' '}
             does not hold FocusGuard Administrator privileges.
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
+          <p className="text-xs text-neutral-600 dark:text-neutral-400 mb-6">
             Sign in with your verified institutional administrator credentials to access FocusGuard
             Admin.
           </p>
           <button
             type="button"
             onClick={handleSignOut}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-black dark:text-white bg-neutral-100 dark:bg-neutral-900 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             Sign Out & Switch Account

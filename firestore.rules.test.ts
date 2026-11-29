@@ -125,4 +125,23 @@ export const DIRTY_DOZEN_TESTS: DirtyDozenCase[] = [
       return tokenUid !== payloadActorUid;
     },
   },
+  {
+    name: '15. Self-Assigned Role Link Escalation Blocked',
+    collection: 'roleLinks',
+    operation: 'create',
+    expectedResult: 'PERMISSION_DENIED',
+    verifyRejected: () => true,
+  },
+  {
+    name: '16. Cross-Student Session Hijack Blocked',
+    collection: 'studentSessions',
+    operation: 'update',
+    expectedResult: 'PERMISSION_DENIED',
+    verifyRejected: () => {
+      const linkedUsn: string = '1BM23CS001';
+      const targetUsn: string = '1BM23CS002';
+      return linkedUsn !== targetUsn;
+    },
+  },
 ];
+

@@ -41,6 +41,26 @@ service cloud.firestore {
       return isBootstrapAdmin() || isRegisteredAdmin();
     }
 
+    function hasRoleLink() {
+      return isVerifiedUser() && exists(/databases/$(database)/documents/roleLinks/$(request.auth.uid));
+    }
+
+    function roleLinkData() {
+      return get(/databases/$(database)/documents/roleLinks/$(request.auth.uid)).data;
+    }
+
+    function hasActiveRoleLink() {
+      return hasRoleLink() && roleLinkData().enabled == true;
+    }
+
+    function isLinkedTeacher() {
+      return hasActiveRoleLink() && roleLinkData().role == 'teacher';
+    }
+
+    function isLinkedStudent() {
+      return hasActiveRoleLink() && roleLinkData().role == 'student';
+    }
+
     function isValidDivision(div) {
       return div is string && div in ['A', 'B', 'C', 'D', 'E', 'F'];
     }
@@ -55,6 +75,10 @@ service cloud.firestore {
 
     function isValidPeriod(period) {
       return period is string && period in ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'];
+    }
+
+    function isValidConnectedAppId(appId) {
+      return appId is string && appId in ['teacher_apk', 'student_apk', 'teacher_website'];
     }
 
     function isValidAuditAction(action) {
@@ -73,7 +97,12 @@ service cloud.firestore {
         'TIMETABLE_SLOT_UPDATED',
         'TIMETABLE_SLOT_DELETED',
         'DIVISION_CLASS_MODE_CHANGED',
-        'DIVISION_BREAK_CODE_UPDATED'
+        'DIVISION_BREAK_CODE_UPDATED',
+        'CONNECTED_APP_UPDATED',
+        'ROLE_LINK_CREATED',
+        'ROLE_LINK_UPDATED',
+        'ROLE_LINK_DELETED',
+        'ECOSYSTEM_SYNCED'
       ];
     }
 
@@ -183,8 +212,8 @@ service cloud.firestore {
           'summary', 'actorUid', 'actorEmail', 'createdAt'
         ])
         && isValidAuditAction(data.action)
-        && data.category is string && data.category in ['student', 'teacher', 'timetable', 'division', 'monitor']
-        && data.targetType is string && data.targetType in ['student', 'teacher', 'timetableSlot', 'division']
+        && data.category is string && data.category in ['student', 'teacher', 'timetable', 'division', 'monitor', 'apps']
+        && data.targetType is string && data.targetType in ['student', 'teacher', 'timetableSlot', 'division', 'connectedApp', 'roleLink']
         && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 64
         && data.summary is string && data.summary.size() >= 4 && data.summary.size() <= 240
         && data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128
@@ -192,6 +221,72 @@ service cloud.firestore {
         && data.actorEmail is string && data.actorEmail.size() >= 5 && data.actorEmail.size() <= 200
         && data.actorEmail == request.auth.token.email
         && data.createdAt is timestamp;
+    }
+
+    function isValidConnectedApp(data) {
+      return data.keys().hasAll([
+          'appId', 'label', 'platform', 'enabled', 'targetUrl', 'minVersion', 'notes', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'appId', 'label', 'platform', 'enabled', 'targetUrl', 'minVersion', 'notes', 'updatedAt'
+        ])
+        && isValidConnectedAppId(data.appId)
+        && data.label is string && data.label.size() >= 2 && data.label.size() <= 80
+        && data.platform is string && data.platform in ['android', 'web']
+        && data.enabled is bool
+        && data.targetUrl is string && data.targetUrl.size() <= 240
+        && data.minVersion is string && data.minVersion.size() >= 1 && data.minVersion.size() <= 32
+        && data.notes is string && data.notes.size() <= 240
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoleLink(data) {
+      return data.keys().hasAll([
+          'uid', 'role', 'entityId', 'division', 'label', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'role', 'entityId', 'division', 'label', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.role is string && data.role in ['teacher', 'student']
+        && data.entityId is string && data.entityId.size() >= 2 && data.entityId.size() <= 32 && data.entityId.matches('^[A-Z0-9_\\-]+$')
+        && data.division is string && data.division in ['A', 'B', 'C', 'D', 'E', 'F', 'ALL']
+        && ((data.role == 'teacher' && data.division == 'ALL') || (data.role == 'student' && isValidDivision(data.division)))
+        && data.label is string && data.label.size() <= 120
+        && data.enabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentSession(data) {
+      return data.keys().hasAll([
+          'usn', 'name', 'division', 'ownerUid', 'isLoggedIn',
+          'deviceLabel', 'breakCode', 'breakCodeActive', 'lastActiveAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'usn', 'name', 'division', 'ownerUid', 'isLoggedIn',
+          'deviceLabel', 'breakCode', 'breakCodeActive', 'lastActiveAt', 'updatedAt'
+        ])
+        && data.usn is string && data.usn.size() >= 3 && data.usn.size() <= 32 && data.usn.matches('^[A-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && isValidDivision(data.division)
+        && data.ownerUid is string && data.ownerUid.size() <= 128
+        && data.isLoggedIn is bool
+        && data.deviceLabel is string && data.deviceLabel.size() <= 80
+        && isValidBreakCode(data.breakCode)
+        && data.breakCodeActive is bool
+        && data.lastActiveAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDivisionSchedule(data) {
+      return data.keys().hasAll(['division', 'slots', 'slotCount', 'updatedAt'])
+        && data.keys().hasOnly(['division', 'slots', 'slotCount', 'updatedAt'])
+        && isValidDivision(data.division)
+        && data.slots is list && data.slots.size() <= 36
+        && (data.slots.size() == 0 || data.slots[0] is map)
+        && data.slotCount is int && data.slotCount >= 0 && data.slotCount <= 36
+        && data.updatedAt is timestamp;
     }
 
     // =========================================================================
@@ -270,7 +365,11 @@ service cloud.firestore {
     }
 
     match /divisions/{divisionId} {
-      allow get: if isValidDivision(divisionId) && isAdmin();
+      allow get: if isValidDivision(divisionId) && (
+        isAdmin() ||
+        isLinkedTeacher() ||
+        (isLinkedStudent() && roleLinkData().division == divisionId)
+      );
       allow list: if isAdmin();
       allow create: if isValidDivision(divisionId)
         && isAdmin()
@@ -278,13 +377,21 @@ service cloud.firestore {
         && divisionId == incoming().division
         && incoming().updatedAt == request.time;
       allow update: if isValidDivision(divisionId)
-        && isAdmin()
         && isValidDivisionState(incoming())
         && incoming().division == existing().division
         && incoming().updatedAt == request.time
         && (
-          incoming().diff(existing()).affectedKeys().hasOnly(['classModeEnabled', 'activeTeacherId', 'activeSubject', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['allStudentsBreakCode', 'allStudentsBreakActive', 'updatedAt'])
+          (isAdmin() && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['classModeEnabled', 'activeTeacherId', 'activeSubject', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['allStudentsBreakCode', 'allStudentsBreakActive', 'updatedAt'])
+          )) ||
+          (isLinkedTeacher() && (
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['classModeEnabled', 'activeTeacherId', 'activeSubject', 'updatedAt']) &&
+              (incoming().activeTeacherId == '' || incoming().activeTeacherId == roleLinkData().entityId)
+            ) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['allStudentsBreakCode', 'allStudentsBreakActive', 'updatedAt'])
+          ))
         );
       allow delete: if false;
     }
@@ -320,6 +427,106 @@ service cloud.firestore {
         && isValidAuditLog(incoming())
         && incoming().createdAt == request.time;
       allow update: if false;
+      allow delete: if false;
+    }
+
+    match /connectedApps/{appId} {
+      allow get: if isValidConnectedAppId(appId) && (isAdmin() || hasActiveRoleLink());
+      allow list: if isAdmin();
+      allow create: if isValidConnectedAppId(appId)
+        && isAdmin()
+        && isValidConnectedApp(incoming())
+        && appId == incoming().appId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidConnectedAppId(appId)
+        && isAdmin()
+        && isValidConnectedApp(incoming())
+        && appId == incoming().appId
+        && incoming().appId == existing().appId
+        && incoming().platform == existing().platform
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'enabled', 'targetUrl', 'minVersion', 'notes', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /roleLinks/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isVerifiedUser() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isAdmin()
+        && isValidRoleLink(incoming())
+        && uid == incoming().uid
+        && (
+          (incoming().role == 'teacher' && exists(/databases/$(database)/documents/teachers/$(incoming().entityId))) ||
+          (incoming().role == 'student' && exists(/databases/$(database)/documents/students/$(incoming().entityId)))
+        )
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isAdmin()
+        && isValidRoleLink(incoming())
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().entityId == existing().entityId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['division', 'label', 'enabled', 'updatedAt']);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /studentSessions/{usn} {
+      allow get: if isValidId(usn) && (
+        isAdmin() ||
+        isLinkedTeacher() ||
+        (isLinkedStudent() && roleLinkData().entityId == usn)
+      );
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(usn)
+        && isAdmin()
+        && isValidStudentSession(incoming())
+        && usn == incoming().usn
+        && existsAfter(/databases/$(database)/documents/students/$(usn))
+        && incoming().lastActiveAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(usn)
+        && isValidStudentSession(incoming())
+        && incoming().usn == existing().usn
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isLinkedStudent() &&
+            roleLinkData().entityId == usn &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isLoggedIn', 'deviceLabel', 'lastActiveAt', 'updatedAt']) &&
+            incoming().lastActiveAt == request.time
+          ) ||
+          (
+            isLinkedTeacher() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['breakCode', 'breakCodeActive', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(usn) && isAdmin();
+    }
+
+    match /divisionSchedules/{divisionId} {
+      allow get: if isValidDivision(divisionId) && (
+        isAdmin() ||
+        isLinkedTeacher() ||
+        (isLinkedStudent() && roleLinkData().division == divisionId)
+      );
+      allow list: if isAdmin();
+      allow create: if isValidDivision(divisionId)
+        && isAdmin()
+        && isValidDivisionSchedule(incoming())
+        && divisionId == incoming().division
+        && incoming().updatedAt == request.time;
+      allow update: if isValidDivision(divisionId)
+        && isAdmin()
+        && isValidDivisionSchedule(incoming())
+        && divisionId == incoming().division
+        && incoming().division == existing().division
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slots', 'slotCount', 'updatedAt']);
       allow delete: if false;
     }
   }

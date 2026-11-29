@@ -11,16 +11,19 @@ interface LoginLogoutCircleProps {
 export function LoginLogoutCircle({
   loginCount,
   logoutCount,
-  size = 84,
-  strokeWidth = 8,
+  size = 112,
+  strokeWidth = 10,
   showSublabel = true,
 }: LoginLogoutCircleProps) {
   const total = Math.max(0, loginCount + logoutCount);
   const center = size / 2;
-  const radius = Math.max(4, center - strokeWidth / 2);
+  const radius = Math.max(6, center - strokeWidth / 2);
   const circumference = 2 * Math.PI * radius;
   const loginPct = total > 0 ? Math.round((loginCount / total) * 100) : 0;
   const loginArcLength = total > 0 ? (loginCount / total) * circumference : 0;
+
+  const pctTextClass =
+    size >= 104 ? 'text-xl' : size >= 72 ? 'text-base' : size >= 56 ? 'text-sm' : 'text-xs';
 
   return (
     <div
@@ -35,7 +38,7 @@ export function LoginLogoutCircle({
         className="col-start-1 row-start-1 block"
         aria-hidden="true"
       >
-        {/* Base empty track or Logout segment */}
+        {/* Outer frame ring so the white/black Logout segment stays crisp against the card */}
         <circle
           cx={center}
           cy={center}
@@ -43,14 +46,21 @@ export function LoginLogoutCircle({
           fill="none"
           stroke="currentColor"
           strokeWidth={strokeWidth}
-          className={
-            total > 0 && logoutCount > 0
-              ? 'text-amber-500 dark:text-amber-400 transition-colors duration-200'
-              : 'text-slate-100 dark:text-slate-800 transition-colors duration-200'
-          }
+          className="text-neutral-300 dark:text-neutral-700 transition-colors duration-200"
         />
 
-        {/* Login segment */}
+        {/* Logout segment (White in Light mode, Black in Dark mode) */}
+        <circle
+          cx={center}
+          cy={center}
+          r={radius}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={Math.max(2, strokeWidth - 2)}
+          className="text-white dark:text-black transition-colors duration-200"
+        />
+
+        {/* Login segment (Black in Light mode, White in Dark mode) */}
         {total > 0 && loginCount > 0 && (
           <circle
             cx={center}
@@ -62,21 +72,23 @@ export function LoginLogoutCircle({
             strokeDasharray={`${loginArcLength} ${circumference}`}
             strokeLinecap="butt"
             transform={`rotate(-90 ${center} ${center})`}
-            className="text-emerald-600 dark:text-emerald-500 transition-all duration-300"
+            className="text-black dark:text-white transition-all duration-300"
           />
         )}
       </svg>
 
       <div className="col-start-1 row-start-1 flex flex-col items-center justify-center pointer-events-none select-none">
         <span
-          className={`font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 leading-none ${
-            size >= 76 ? 'text-base' : 'text-xs'
-          }`}
+          className={`font-mono tabular-nums font-bold text-black dark:text-white leading-none ${pctTextClass}`}
         >
           {loginPct}%
         </span>
-        {showSublabel && size >= 76 && (
-          <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 leading-none">
+        {showSublabel && size >= 72 && (
+          <span
+            className={`font-medium text-black dark:text-white mt-1 leading-none ${
+              size >= 104 ? 'text-xs' : 'text-[10px]'
+            }`}
+          >
             Login
           </span>
         )}

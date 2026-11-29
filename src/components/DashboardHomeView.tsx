@@ -158,15 +158,15 @@ export function DashboardHomeView({
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-slate-800">
+        <div className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 dark:divide-neutral-800">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="p-5">
-              <div className="h-3 w-28 bg-slate-200 dark:bg-slate-800 rounded animate-pulse mb-3" />
-              <div className="h-7 w-20 bg-slate-100 dark:bg-slate-800/70 rounded animate-pulse" />
+              <div className="h-3 w-28 bg-neutral-200 dark:bg-neutral-800 rounded animate-pulse mb-3" />
+              <div className="h-7 w-20 bg-neutral-100 dark:bg-neutral-900 rounded animate-pulse" />
             </div>
           ))}
         </div>
-        <div className="h-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl animate-pulse" />
+        <div className="h-64 bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl animate-pulse" />
       </div>
     );
   }
@@ -174,17 +174,17 @@ export function DashboardHomeView({
   return (
     <div className="space-y-6">
       {/* Top KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-slate-800">
+      <div className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 dark:divide-neutral-800">
         <div className="p-5 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+            <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
               Login / Logout Across A–F
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
+              <span className="text-2xl font-bold text-black dark:text-white font-mono tabular-nums">
                 {stats.activeStudents}
               </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              <span className="text-xs text-black dark:text-white font-mono tabular-nums">
                 Login · {stats.totalStudents - stats.activeStudents} Logout
               </span>
             </div>
@@ -192,57 +192,51 @@ export function DashboardHomeView({
           <LoginLogoutCircle
             loginCount={stats.activeStudents}
             logoutCount={stats.totalStudents - stats.activeStudents}
-            size={48}
-            strokeWidth={6}
+            size={72}
+            strokeWidth={8}
             showSublabel={false}
           />
         </div>
 
         <div className="p-5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+          <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
             Teachers Assigned
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-blue-700 dark:text-blue-400 font-mono tabular-nums">
+            <span className="text-2xl font-bold text-black dark:text-white font-mono tabular-nums">
               {stats.assignedTeachersCount}
             </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+            <span className="text-xs text-neutral-600 dark:text-neutral-400 font-mono tabular-nums">
               / {stats.totalTeachers} faculty · {stats.totalSlots} slots
             </span>
           </div>
         </div>
 
         <div className="p-5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+          <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
             Class Mode Active
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
+            <span className="text-2xl font-bold text-black dark:text-white font-mono tabular-nums">
               {stats.activeClassModeCount}
             </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+            <span className="text-xs text-neutral-600 dark:text-neutral-400 font-mono tabular-nums">
               / 6 divisions · {stats.activeBreakDivisionsCount} on break
             </span>
           </div>
         </div>
 
         <div className="p-5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+          <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
             Timetable Clash Check
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 text-black dark:text-white">
             {stats.clashCount === 0 ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+              <CheckCircle2 className="w-5 h-5 shrink-0" />
             ) : (
-              <AlertTriangle className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0" />
+              <AlertTriangle className="w-5 h-5 shrink-0" />
             )}
-            <span
-              className={`text-xl font-bold font-mono tabular-nums ${
-                stats.clashCount === 0
-                  ? 'text-emerald-700 dark:text-emerald-400'
-                  : 'text-red-700 dark:text-red-400'
-              }`}
-            >
+            <span className="text-xl font-bold font-mono tabular-nums">
               {stats.clashCount === 0 ? '0 Clashes' : `${stats.clashCount} Clashes`}
             </span>
           </div>
@@ -250,76 +244,85 @@ export function DashboardHomeView({
       </div>
 
       {/* Divisions A-F Quick Overview Strip */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+      <section className="bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            <h2 className="text-sm font-bold text-black dark:text-white">
               Division A–F Live Summary
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
               Active student sessions, Class Mode status, and All-Students break codes
             </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('monitor')}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-black dark:text-white hover:underline cursor-pointer whitespace-nowrap"
           >
             Open Division Monitor
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-neutral-200 dark:bg-neutral-800">
           {divisionSummaries.map((item) => (
-            <div key={item.division} className="p-4 flex flex-col justify-between gap-3">
+            <div
+              key={item.division}
+              className="bg-white dark:bg-neutral-950 p-5 flex flex-col justify-between gap-4"
+            >
               <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  Div {item.division}
+                <span className="text-sm font-bold text-black dark:text-white">
+                  Division {item.division}
                 </span>
-                <span
-                  className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                    item.classModeEnabled
-                      ? 'text-blue-700 dark:text-blue-400'
-                      : 'text-slate-500 dark:text-slate-400'
-                  }`}
-                >
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-black dark:text-white">
                   {item.classModeEnabled ? (
-                    <Lock className="w-3 h-3" />
+                    <Lock className="w-3.5 h-3.5" />
                   ) : (
-                    <LockOpen className="w-3 h-3" />
+                    <LockOpen className="w-3.5 h-3.5" />
                   )}
                   {item.classModeEnabled ? 'Locked' : 'Standby'}
                 </span>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-5">
                 <LoginLogoutCircle
                   loginCount={item.active}
                   logoutCount={item.total - item.active}
-                  size={52}
-                  strokeWidth={6}
-                  showSublabel={false}
+                  size={88}
+                  strokeWidth={9}
+                  showSublabel={true}
                 />
-                <div className="min-w-0 flex-1 space-y-1 text-xs">
+                <div className="min-w-0 flex-1 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-emerald-700 dark:text-emerald-400 font-medium">Login</span>
-                    <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="inline-flex items-center gap-1.5 text-black dark:text-white font-medium">
+                      <span
+                        aria-hidden="true"
+                        className="w-2.5 h-2.5 bg-black dark:bg-white border border-black dark:border-white rounded-xs shrink-0"
+                      />
+                      Login
+                    </span>
+                    <span className="font-mono tabular-nums text-sm font-bold text-black dark:text-white">
                       {item.active}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-amber-700 dark:text-amber-400 font-medium">Logout</span>
-                    <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="inline-flex items-center gap-1.5 text-black dark:text-white font-medium">
+                      <span
+                        aria-hidden="true"
+                        className="w-2.5 h-2.5 bg-white dark:bg-black border border-black dark:border-white rounded-xs shrink-0"
+                      />
+                      Logout
+                    </span>
+                    <span className="font-mono tabular-nums text-sm font-bold text-black dark:text-white">
                       {item.total - item.active}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                <span className="text-slate-500 dark:text-slate-400">Code</span>
-                <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+              <div className="pt-2.5 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between text-xs">
+                <span className="text-neutral-600 dark:text-neutral-400">All-Students Code</span>
+                <span className="font-mono tabular-nums font-semibold text-black dark:text-white">
                   {item.allStudentsBreakCode}
                 </span>
               </div>
@@ -331,13 +334,13 @@ export function DashboardHomeView({
       {/* Main Split: Upcoming Timetable Schedule + Faculty Assignment Summary */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
         {/* Upcoming Timetable Snapshot (2 cols) */}
-        <section className="xl:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <section className="xl:col-span-2 bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              <h2 className="text-sm font-bold text-black dark:text-white">
                 Upcoming Timetable Schedule Snapshot
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
                 {selectedDay === initialWindow.day && !showAllDayPeriods
                   ? `Upcoming periods for ${DAYS.find((d) => d.code === selectedDay)?.label}`
                   : `Full schedule for ${DAYS.find((d) => d.code === selectedDay)?.label}`}
@@ -345,7 +348,7 @@ export function DashboardHomeView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+              <div className="flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-900 rounded-lg border border-neutral-200 dark:border-neutral-800">
                 {DAYS.map((d) => (
                   <button
                     key={d.code}
@@ -353,8 +356,8 @@ export function DashboardHomeView({
                     onClick={() => setSelectedDay(d.code)}
                     className={`px-2 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                       selectedDay === d.code
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        ? 'bg-black dark:bg-white text-white dark:text-black'
+                        : 'text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-neutral-800'
                     }`}
                   >
                     {d.code}
@@ -365,7 +368,7 @@ export function DashboardHomeView({
               <button
                 type="button"
                 onClick={() => onNavigate('timetable')}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap ml-1"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-black dark:text-white hover:underline cursor-pointer whitespace-nowrap ml-1"
               >
                 Edit Timetable
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -374,9 +377,9 @@ export function DashboardHomeView({
           </div>
 
           {selectedDay === initialWindow.day && initialWindow.upcomingMinPeriodIdx > 0 && (
-            <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-              <span className="text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+            <div className="px-5 py-2.5 bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between text-xs">
+              <span className="text-black dark:text-white inline-flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5" />
                 {showAllDayPeriods
                   ? 'Showing all periods for today'
                   : `Showing upcoming periods from ${PERIODS[initialWindow.upcomingMinPeriodIdx].code} onward`}
@@ -384,7 +387,7 @@ export function DashboardHomeView({
               <button
                 type="button"
                 onClick={() => setShowAllDayPeriods((v) => !v)}
-                className="font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                className="font-medium text-black dark:text-white hover:underline cursor-pointer"
               >
                 {showAllDayPeriods ? 'Show Upcoming Only' : 'Show Full Day'}
               </button>
@@ -393,18 +396,18 @@ export function DashboardHomeView({
 
           {upcomingSlots.length === 0 ? (
             <div className="py-14 px-6 text-center">
-              <CalendarClock className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2.5" />
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-1">
+              <CalendarClock className="w-8 h-8 text-neutral-400 dark:text-neutral-600 mx-auto mb-2.5" />
+              <h3 className="text-sm font-semibold text-black dark:text-white mb-1">
                 No Upcoming Timetable Slots on {DAYS.find((d) => d.code === selectedDay)?.label}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              <p className="text-xs text-neutral-600 dark:text-neutral-400 mb-4">
                 Assign faculty members to Divisions A–F in the Master Timetable Editor to populate
                 this schedule.
               </p>
               <button
                 type="button"
                 onClick={() => onNavigate('timetable')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-blue-700 dark:bg-blue-600 rounded-lg hover:bg-blue-800 dark:hover:bg-blue-500 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 cursor-pointer"
               >
                 Open Master Timetable
               </button>
@@ -413,7 +416,7 @@ export function DashboardHomeView({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs font-medium text-neutral-600 dark:text-neutral-400">
                     <th className="py-2.5 px-4">Period</th>
                     <th className="py-2.5 px-4">Division</th>
                     <th className="py-2.5 px-4">Subject</th>
@@ -421,35 +424,35 @@ export function DashboardHomeView({
                     <th className="py-2.5 px-4">Room</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800 text-sm">
                   {upcomingSlots.slice(0, 12).map((slot) => {
                     const periodMeta = PERIODS.find((p) => p.code === slot.period);
                     return (
                       <tr
                         key={slot.id}
-                        className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                        className="hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors"
                       >
-                        <td className="py-2.5 px-4 font-mono text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                        <td className="py-2.5 px-4 font-mono text-xs text-black dark:text-white whitespace-nowrap">
                           <span className="font-semibold">{slot.period}</span>
                           {periodMeta && (
-                            <span className="text-slate-400 dark:text-slate-500 ml-1.5 tabular-nums">
+                            <span className="text-neutral-500 dark:text-neutral-400 ml-1.5 tabular-nums">
                               {periodMeta.time}
                             </span>
                           )}
                         </td>
-                        <td className="py-2.5 px-4 font-mono text-xs font-semibold text-blue-700 dark:text-blue-400 whitespace-nowrap">
+                        <td className="py-2.5 px-4 font-mono text-xs font-semibold text-black dark:text-white whitespace-nowrap">
                           Division {slot.division}
                         </td>
-                        <td className="py-2.5 px-4 text-sm font-medium text-slate-900 dark:text-slate-100">
+                        <td className="py-2.5 px-4 text-sm font-medium text-black dark:text-white">
                           {slot.subject}
                         </td>
-                        <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-slate-300">
+                        <td className="py-2.5 px-4 text-xs text-black dark:text-white">
                           {slot.teacherName}{' '}
-                          <span className="font-mono text-slate-400 dark:text-slate-500">
+                          <span className="font-mono text-neutral-500 dark:text-neutral-400">
                             ({slot.teacherId})
                           </span>
                         </td>
-                        <td className="py-2.5 px-4 font-mono text-xs text-slate-500 dark:text-slate-400">
+                        <td className="py-2.5 px-4 font-mono text-xs text-neutral-600 dark:text-neutral-400">
                           {slot.room || '—'}
                         </td>
                       </tr>
@@ -458,12 +461,12 @@ export function DashboardHomeView({
                 </tbody>
               </table>
               {upcomingSlots.length > 12 && (
-                <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                <div className="px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 text-xs text-neutral-600 dark:text-neutral-400 flex items-center justify-between">
                   <span>Showing first 12 of {upcomingSlots.length} scheduled slots</span>
                   <button
                     type="button"
                     onClick={() => onNavigate('timetable')}
-                    className="font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                    className="font-medium text-black dark:text-white hover:underline cursor-pointer"
                   >
                     View All in Timetable
                   </button>
@@ -474,20 +477,20 @@ export function DashboardHomeView({
         </section>
 
         {/* Faculty Allocation Summary (1 col) */}
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+        <section className="bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              <h2 className="text-sm font-bold text-black dark:text-white">
                 Faculty Assignment Load
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
                 {stats.assignedTeachersCount} assigned · {stats.totalTeachers} total
               </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('teachers')}
-              className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 text-xs font-medium text-black dark:text-white hover:underline cursor-pointer whitespace-nowrap"
             >
               Manage
               <ArrowRight className="w-3.5 h-3.5" />
@@ -496,37 +499,37 @@ export function DashboardHomeView({
 
           {teacherAllocation.length === 0 ? (
             <div className="py-12 px-5 text-center">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+              <p className="text-xs text-neutral-600 dark:text-neutral-400 mb-3">
                 No teachers registered yet.
               </p>
               <button
                 type="button"
                 onClick={() => onNavigate('teachers')}
-                className="px-3.5 py-2 text-xs font-medium text-white bg-blue-700 dark:bg-blue-600 rounded-lg hover:bg-blue-800 dark:hover:bg-blue-500 cursor-pointer"
+                className="px-3.5 py-2 text-xs font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 cursor-pointer"
               >
                 Add Teachers
               </button>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
               {teacherAllocation.slice(0, 8).map(({ teacher, slotCount, divisions: divs }) => (
                 <div
                   key={teacher.teacherId}
                   className="px-5 py-3 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                    <div className="text-sm font-medium text-black dark:text-white truncate">
                       {teacher.name}
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-xs text-neutral-600 dark:text-neutral-400 truncate">
                       <span className="font-mono">{teacher.teacherId}</span> · {teacher.department}
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="text-xs font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                    <div className="text-xs font-mono tabular-nums font-semibold text-black dark:text-white">
                       {slotCount} slots
                     </div>
-                    <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                    <div className="text-[11px] font-mono text-neutral-600 dark:text-neutral-400">
                       {divs.length > 0 ? `Div ${divs.join(', ')}` : 'Unassigned'}
                     </div>
                   </div>

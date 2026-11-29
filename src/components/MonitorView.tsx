@@ -229,17 +229,17 @@ export function MonitorView({
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-slate-800">
+        <div className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 dark:divide-neutral-800">
           {Array.from({ length: 4 }).map((_, idx) => (
             <div key={idx} className="p-5">
-              <div className="h-3 w-24 bg-slate-200 dark:bg-slate-800 rounded animate-pulse mb-3" />
-              <div className="h-7 w-16 bg-slate-100 dark:bg-slate-800/70 rounded animate-pulse" />
+              <div className="h-3 w-24 bg-neutral-200 dark:bg-neutral-800 rounded animate-pulse mb-3" />
+              <div className="h-7 w-16 bg-neutral-100 dark:bg-neutral-900 rounded animate-pulse" />
             </div>
           ))}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {DIVISIONS.map((div) => (
-            <div key={div} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 h-72 animate-pulse" />
+            <div key={div} className="bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl p-5 h-72 animate-pulse" />
           ))}
         </div>
       </div>
@@ -249,45 +249,45 @@ export function MonitorView({
   return (
     <div className="space-y-6">
       {/* Summary KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-slate-800">
+      <div className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 dark:divide-neutral-800">
         <div className="p-5 flex items-center justify-between gap-3">
           <div>
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+            <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
               Total Enrolled Students
             </div>
-            <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
+            <div className="text-2xl font-bold text-black dark:text-white font-mono tabular-nums">
               {totals.totalStudents}
             </div>
           </div>
           <LoginLogoutCircle
             loginCount={totals.loggedIn}
             logoutCount={totals.notLoggedIn}
-            size={52}
-            strokeWidth={6}
+            size={76}
+            strokeWidth={8}
             showSublabel={false}
           />
         </div>
         <div className="p-5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+          <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
             Login (Active Sessions)
           </div>
-          <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
+          <div className="text-2xl font-bold text-black dark:text-white font-mono tabular-nums">
             {totals.loggedIn}
           </div>
         </div>
         <div className="p-5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+          <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
             Logout (Not Logged In)
           </div>
-          <div className="text-2xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums">
+          <div className="text-2xl font-bold text-black dark:text-white font-mono tabular-nums">
             {totals.notLoggedIn}
           </div>
         </div>
         <div className="p-5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+          <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
             Class Mode Active
           </div>
-          <div className="text-2xl font-bold text-blue-700 dark:text-blue-400 font-mono tabular-nums">
+          <div className="text-2xl font-bold text-black dark:text-white font-mono tabular-nums">
             {totals.activeClassModeCount} / 6
           </div>
         </div>
@@ -311,14 +311,14 @@ export function MonitorView({
           return (
             <section
               key={div}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between"
+              className="bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl p-5 flex flex-col justify-between"
             >
               <div>
                 {/* Header: Division + Class Mode Status */}
-                <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-start justify-between gap-3 pb-4 border-b border-neutral-200 dark:border-neutral-800">
                   <div className="min-w-0">
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Division {div}</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <h3 className="text-lg font-bold text-black dark:text-white">Division {div}</h3>
+                    <p className="text-xs text-neutral-600 dark:text-neutral-400 truncate mt-0.5">
                       {divState?.activeSubject
                         ? `${divState.activeSubject}${activeTeacherLabel ? ` · ${activeTeacherLabel}` : ''}`
                         : `${divStudents.length} registered students`}
@@ -330,8 +330,8 @@ export function MonitorView({
                     onClick={() => handleToggleClassMode(div)}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       classModeEnabled
-                        ? 'bg-blue-700 dark:bg-blue-600 text-white border-blue-700 dark:border-blue-600 hover:bg-blue-800 dark:hover:bg-blue-500'
-                        : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                        ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white hover:bg-neutral-800 dark:hover:bg-neutral-200'
+                        : 'bg-white dark:bg-neutral-900 text-black dark:text-white border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800'
                     }`}
                   >
                     {classModeEnabled ? (
@@ -349,65 +349,71 @@ export function MonitorView({
                 </div>
 
                 {/* Login vs Logout Circle Breakdown */}
-                <div className="py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-5">
+                <div className="py-5 border-b border-neutral-200 dark:border-neutral-800 flex items-center gap-6">
                   <LoginLogoutCircle
                     loginCount={loggedInCount}
                     logoutCount={notLoggedInCount}
-                    size={84}
-                    strokeWidth={8}
+                    size={116}
+                    strokeWidth={11}
                   />
-                  <div className="flex-1 min-w-0 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                  <div className="flex-1 min-w-0 space-y-2.5">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="inline-flex items-center gap-2 font-medium text-black dark:text-white">
+                        <span
+                          aria-hidden="true"
+                          className="w-2.5 h-2.5 bg-black dark:bg-white border border-black dark:border-white rounded-xs shrink-0"
+                        />
                         Login
                       </span>
-                      <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
+                      <span className="font-mono tabular-nums font-bold text-black dark:text-white">
                         {loggedInCount}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-amber-700 dark:text-amber-400">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="inline-flex items-center gap-2 font-medium text-black dark:text-white">
+                        <span
+                          aria-hidden="true"
+                          className="w-2.5 h-2.5 bg-white dark:bg-black border border-black dark:border-white rounded-xs shrink-0"
+                        />
                         Logout
                       </span>
-                      <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
+                      <span className="font-mono tabular-nums font-bold text-black dark:text-white">
                         {notLoggedInCount}
                       </span>
                     </div>
-                    <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between text-xs text-neutral-600 dark:text-neutral-400">
                       <span>Enrolled</span>
-                      <span className="font-mono tabular-nums">{divStudents.length} total</span>
+                      <span className="font-mono tabular-nums text-black dark:text-white">
+                        {divStudents.length} total
+                      </span>
                     </div>
                   </div>
                 </div>
 
                 {/* All-Students 4-Digit Break Code */}
-                <div className="py-4 border-b border-slate-100 dark:border-slate-800">
+                <div className="py-4 border-b border-neutral-200 dark:border-neutral-800">
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                    <span className="text-xs font-medium text-black dark:text-white">
                       All-Students Break Code
                     </span>
-                    <span
-                      className={`text-xs font-medium ${
-                        allBreakActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'
-                      }`}
-                    >
+                    <span className="text-xs font-medium text-black dark:text-white">
                       {allBreakActive ? 'Break Active' : 'Standby'}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
-                      <span className="text-2xl font-bold font-mono tabular-nums tracking-widest text-slate-900 dark:text-slate-100">
+                      <span className="text-2xl font-bold font-mono tabular-nums tracking-widest text-black dark:text-white">
                         {allBreakCode}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleCopy(allBreakCode, `div_${div}`)}
                         title="Copy division break code"
-                        className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
+                        className="p-1.5 text-black dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900 rounded-md transition-colors cursor-pointer"
                       >
                         {copiedCode === `div_${div}` ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                          <Check className="w-3.5 h-3.5 text-black dark:text-white" />
                         ) : (
                           <Copy className="w-3.5 h-3.5" />
                         )}
@@ -420,7 +426,7 @@ export function MonitorView({
                         disabled={busyKey === `div_code_${div}` || !divState}
                         onClick={() => handleRegenerateDivisionCode(div)}
                         title="Regenerate 4-digit break code"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-black dark:text-white bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-900 transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                         Rotate
@@ -431,8 +437,8 @@ export function MonitorView({
                         onClick={() => handleToggleDivisionBreak(div)}
                         className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
                           allBreakActive
-                            ? 'bg-emerald-700 dark:bg-emerald-600 text-white border-emerald-700 dark:border-emerald-600 hover:bg-emerald-800 dark:hover:bg-emerald-500'
-                            : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white hover:bg-neutral-800 dark:hover:bg-neutral-200'
+                            : 'bg-white dark:bg-neutral-950 text-black dark:text-white border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-900'
                         }`}
                       >
                         {allBreakActive ? 'End Break' : 'Activate'}
@@ -443,40 +449,36 @@ export function MonitorView({
 
                 {/* Per-Student 4-Digit Break Code Preview */}
                 <div className="pt-4">
-                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-300">
+                  <div className="flex items-center justify-between text-xs text-neutral-600 dark:text-neutral-400 mb-2">
+                    <span className="font-medium text-black dark:text-white">
                       Per-Student Break Codes
                     </span>
                     <span className="font-mono tabular-nums">{divStudents.length} total</span>
                   </div>
 
                   {divStudents.length === 0 ? (
-                    <p className="text-xs text-slate-400 dark:text-slate-500 py-3">
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 py-3">
                       No students assigned to Division {div} yet.
                     </p>
                   ) : (
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
                       {divStudents.slice(0, 3).map((stu) => (
                         <div
                           key={stu.usn}
                           className="py-2 flex items-center justify-between gap-2 text-xs"
                         >
                           <div className="min-w-0">
-                            <span className="font-mono text-slate-700 dark:text-slate-200 font-medium">
+                            <span className="font-mono text-black dark:text-white font-medium">
                               {stu.usn}
                             </span>
-                            <span className="text-slate-400 dark:text-slate-600 mx-1.5">·</span>
-                            <span className="text-slate-600 dark:text-slate-300 truncate">{stu.name}</span>
+                            <span className="text-neutral-400 dark:text-neutral-600 mx-1.5">·</span>
+                            <span className="text-black dark:text-white truncate">{stu.name}</span>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
-                            <span
-                              className={
-                                stu.isLoggedIn ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
-                              }
-                            >
+                            <span className="text-black dark:text-white font-medium">
                               {stu.isLoggedIn ? 'In' : 'Out'}
                             </span>
-                            <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                            <span className="font-mono tabular-nums font-semibold text-black dark:text-white">
                               {stu.breakCode}
                             </span>
                           </div>
@@ -494,7 +496,7 @@ export function MonitorView({
                   setDrawerFilter('all');
                   setDrawerSearch('');
                 }}
-                className="mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap"
+                className="mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-black dark:text-white bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Users className="w-3.5 h-3.5" />
                 Inspect Division {div} Students & Break Codes ({divStudents.length})
@@ -506,16 +508,16 @@ export function MonitorView({
 
       {/* Slide-Over Division Roster & Per-Student Break Code Inspector */}
       {selectedDivision && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 dark:bg-slate-950/75">
-          <div className="w-full max-w-2xl bg-white dark:bg-slate-900 h-full border-l border-slate-200 dark:border-slate-800 flex flex-col">
-            <div className="px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/50 dark:bg-black/75">
+          <div className="w-full max-w-2xl bg-white dark:bg-neutral-950 h-full border-l border-neutral-200 dark:border-neutral-800 flex flex-col">
+            <div className="px-6 py-5 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                <h2 className="text-lg font-bold text-black dark:text-white">
                   Division {selectedDivision} — Student Session & Break Monitor
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
                   All-Students Code:{' '}
-                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                  <span className="font-mono font-semibold text-black dark:text-white">
                     {divisionMap.get(selectedDivision)?.allStudentsBreakCode ?? '0000'}
                   </span>{' '}
                   ·{' '}
@@ -528,14 +530,14 @@ export function MonitorView({
                 type="button"
                 onClick={() => setSelectedDivision(null)}
                 aria-label="Close division monitor"
-                className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                className="p-2 text-black dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900 rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-950/60">
-              <div className="flex items-center gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+            <div className="px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 flex flex-wrap items-center justify-between gap-3 bg-neutral-50 dark:bg-neutral-900">
+              <div className="flex items-center gap-1 p-1 bg-white dark:bg-black border border-neutral-200 dark:border-neutral-800 rounded-lg">
                 {(
                   [
                     ['all', 'All'],
@@ -549,8 +551,8 @@ export function MonitorView({
                     onClick={() => setDrawerFilter(key)}
                     className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                       drawerFilter === key
-                        ? 'bg-blue-700 dark:bg-blue-600 text-white'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                        ? 'bg-black dark:bg-white text-white dark:text-black'
+                        : 'text-black dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900'
                     }`}
                   >
                     {label}
@@ -560,13 +562,13 @@ export function MonitorView({
 
               <div className="flex items-center gap-2">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={drawerSearch}
                     onChange={(e) => setDrawerSearch(e.target.value)}
                     placeholder="Filter USN or name..."
-                    className="pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg w-44 focus:border-blue-700 dark:focus:border-blue-500"
+                    className="pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-black text-black dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg w-44 focus:border-black dark:focus:border-white"
                   />
                 </div>
                 <button
@@ -576,7 +578,7 @@ export function MonitorView({
                     (studentsByDivision.get(selectedDivision)?.length ?? 0) === 0
                   }
                   onClick={() => handleRegenerateAllDivisionStudentCodes(selectedDivision)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-black dark:text-white bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <KeyRound className="w-3.5 h-3.5" />
                   Rotate All Codes
@@ -586,27 +588,27 @@ export function MonitorView({
 
             <div className="flex-1 overflow-y-auto px-6 py-4">
               {activeDrawerStudents.length === 0 ? (
-                <div className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
+                <div className="py-16 text-center text-sm text-neutral-600 dark:text-neutral-400">
                   No students match the current filter in Division {selectedDivision}.
                 </div>
               ) : (
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-neutral-200 dark:border-neutral-800 text-xs font-medium text-neutral-600 dark:text-neutral-400">
                       <th className="py-2.5 pr-3">USN / Student</th>
                       <th className="py-2.5 px-3">Session</th>
                       <th className="py-2.5 px-3">4-Digit Break Code</th>
                       <th className="py-2.5 pl-3 text-right">Controls</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800 text-sm">
                     {activeDrawerStudents.map((stu) => (
-                      <tr key={stu.usn} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                      <tr key={stu.usn} className="hover:bg-neutral-50 dark:hover:bg-neutral-900">
                         <td className="py-3 pr-3">
-                          <div className="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          <div className="font-mono text-xs font-semibold text-black dark:text-white">
                             {stu.usn}
                           </div>
-                          <div className="text-xs text-slate-600 dark:text-slate-400">{stu.name}</div>
+                          <div className="text-xs text-neutral-600 dark:text-neutral-400">{stu.name}</div>
                         </td>
                         <td className="py-3 px-3">
                           <button
@@ -615,8 +617,8 @@ export function MonitorView({
                             onClick={() => handleToggleStudentLogin(stu)}
                             className={`text-xs font-medium px-2.5 py-1 rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
                               stu.isLoggedIn
-                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900 hover:bg-emerald-100 dark:hover:bg-emerald-950'
-                                : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white hover:bg-neutral-800 dark:hover:bg-neutral-200'
+                                : 'bg-white dark:bg-black text-black dark:text-white border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-900'
                             }`}
                           >
                             {stu.isLoggedIn ? 'Logged In' : 'Not Logged In'}
@@ -624,26 +626,22 @@ export function MonitorView({
                         </td>
                         <td className="py-3 px-3">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-slate-100">
+                            <span className="font-mono tabular-nums text-sm font-bold text-black dark:text-white">
                               {stu.breakCode}
                             </span>
                             <button
                               type="button"
                               onClick={() => handleCopy(stu.breakCode, `stu_${stu.usn}`)}
                               title="Copy student break code"
-                              className="p-1 text-slate-400 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 rounded cursor-pointer"
+                              className="p-1 text-black dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900 rounded cursor-pointer"
                             >
                               {copiedCode === `stu_${stu.usn}` ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                                <Check className="w-3.5 h-3.5 text-black dark:text-white" />
                               ) : (
                                 <Copy className="w-3.5 h-3.5" />
                               )}
                             </button>
-                            <span
-                              className={`text-xs ${
-                                stu.breakCodeActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
-                              }`}
-                            >
+                            <span className="text-xs text-black dark:text-white">
                               {stu.breakCodeActive ? 'Active' : 'Off'}
                             </span>
                           </div>
@@ -654,7 +652,7 @@ export function MonitorView({
                               type="button"
                               disabled={busyKey === `stu_break_${stu.usn}`}
                               onClick={() => handleToggleStudentBreak(stu)}
-                              className="px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                              className="px-2.5 py-1 text-xs font-medium text-black dark:text-white bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-900 cursor-pointer whitespace-nowrap"
                             >
                               {stu.breakCodeActive ? 'Disable' : 'Enable'}
                             </button>
@@ -663,7 +661,7 @@ export function MonitorView({
                               disabled={busyKey === `stu_code_${stu.usn}`}
                               onClick={() => handleRegenerateStudentCode(stu)}
                               title="Regenerate 4-digit break code"
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-black dark:text-white bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-900 cursor-pointer whitespace-nowrap"
                             >
                               <RefreshCw className="w-3 h-3" />
                               Rotate

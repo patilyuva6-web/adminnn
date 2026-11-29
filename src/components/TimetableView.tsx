@@ -238,15 +238,15 @@ export function TimetableView({
       <div
         className={`border rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 ${
           globalAnomalies.length === 0
-            ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
-            : 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-900 text-red-900 dark:text-red-200'
+            ? 'bg-white dark:bg-neutral-950 border-neutral-200 dark:border-neutral-800 text-black dark:text-white'
+            : 'bg-neutral-100 dark:bg-neutral-900 border-black dark:border-white text-black dark:text-white'
         }`}
       >
         <div className="flex items-center gap-2.5 text-sm">
           {globalAnomalies.length === 0 ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-black dark:text-white shrink-0" />
           ) : (
-            <AlertTriangle className="w-4 h-4 text-red-700 dark:text-red-400 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-black dark:text-white shrink-0" />
           )}
           <span className="font-medium">
             {globalAnomalies.length === 0
@@ -254,40 +254,40 @@ export function TimetableView({
               : `${globalAnomalies.length} Timetable Clash(es) Detected`}
           </span>
           {globalAnomalies.length > 0 && (
-            <span className="text-xs text-red-700 dark:text-red-300">— {globalAnomalies[0].message}</span>
+            <span className="text-xs text-black dark:text-white">— {globalAnomalies[0].message}</span>
           )}
         </div>
-        <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+        <span className="text-xs font-mono tabular-nums text-neutral-600 dark:text-neutral-400">
           {slots.length} scheduled slot(s) · {teachers.length} faculty available
         </span>
       </div>
 
       {/* Controls Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-neutral-500 dark:text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               aria-label="Search timetable by teacher name, ID, subject, or division"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, Teacher ID, subject, or division..."
-              className="pl-9 pr-8 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg w-72 focus:bg-white dark:focus:bg-slate-950 focus:border-blue-700 dark:focus:border-blue-500"
+              className="pl-9 pr-8 py-2 text-sm bg-neutral-50 dark:bg-black text-black dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg w-72 focus:bg-white dark:focus:bg-black focus:border-black dark:focus:border-white"
             />
             {search && (
               <button
                 type="button"
                 aria-label="Clear timetable search"
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400 hover:text-black dark:hover:text-white cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg">
             {(
               [
                 ['day_matrix', 'Day Matrix (A–F)'],
@@ -301,8 +301,8 @@ export function TimetableView({
                 onClick={() => setViewMode(mode)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   viewMode === mode
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                    ? 'bg-black dark:bg-white text-white dark:text-black'
+                    : 'text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-neutral-800'
                 }`}
               >
                 {label}
@@ -311,7 +311,7 @@ export function TimetableView({
           </div>
 
           {!search.trim() && viewMode === 'day_matrix' && (
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+            <div className="flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg">
               {DAYS.map((d) => (
                 <button
                   key={d.code}
@@ -319,8 +319,8 @@ export function TimetableView({
                   onClick={() => setSelectedDay(d.code)}
                   className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                     selectedDay === d.code
-                      ? 'bg-blue-700 dark:bg-blue-600 text-white'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                      ? 'bg-black dark:bg-white text-white dark:text-black'
+                      : 'text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-neutral-800'
                   }`}
                 >
                   {d.code}
@@ -330,7 +330,7 @@ export function TimetableView({
           )}
 
           {!search.trim() && viewMode === 'division_week' && (
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+            <div className="flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg">
               {DIVISIONS.map((div) => (
                 <button
                   key={div}
@@ -338,8 +338,8 @@ export function TimetableView({
                   onClick={() => setSelectedDivision(div)}
                   className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                     selectedDivision === div
-                      ? 'bg-blue-700 dark:bg-blue-600 text-white'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                      ? 'bg-black dark:bg-white text-white dark:text-black'
+                      : 'text-black dark:text-white hover:bg-neutral-200 dark:hover:bg-neutral-800'
                   }`}
                 >
                   Div {div}
@@ -353,7 +353,7 @@ export function TimetableView({
               aria-label="Select teacher schedule"
               value={selectedTeacherId}
               onChange={(e) => setSelectedTeacherId(e.target.value)}
-              className="px-3 py-2 text-xs font-medium bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 min-w-56"
+              className="px-3 py-2 text-xs font-medium bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-lg text-black dark:text-white min-w-56"
             >
               {sortedTeachers.length === 0 ? (
                 <option value="">No registered teachers</option>
@@ -372,7 +372,7 @@ export function TimetableView({
           type="button"
           disabled={teachers.length === 0}
           onClick={() => openCreateModal(selectedDay, 'P1', selectedDivision)}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-700 dark:bg-blue-600 rounded-lg hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           Assign Timetable Slot
@@ -381,11 +381,11 @@ export function TimetableView({
 
       {/* Empty Teacher Warning */}
       {!loading && teachers.length === 0 && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center">
-          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-1">
+        <div className="bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl p-10 text-center">
+          <h3 className="text-base font-semibold text-black dark:text-white mb-1">
             Add Teachers Before Building the Master Timetable
           </h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">
             Register at least one faculty member in the Teacher Login Manager so you can assign
             classes to Divisions A–F with automatic clash verification.
           </p>
@@ -394,29 +394,29 @@ export function TimetableView({
 
       {/* Search Results Table */}
       {!loading && teachers.length > 0 && search.trim().length > 0 && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 flex items-center justify-between gap-3">
-            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Showing <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{filteredSlots.length}</span>{' '}
+        <div className="bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+          <div className="px-5 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 flex items-center justify-between gap-3">
+            <span className="text-xs font-medium text-black dark:text-white">
+              Showing <span className="font-mono font-semibold text-black dark:text-white">{filteredSlots.length}</span>{' '}
               matching timetable assignment(s) across Divisions A–F
             </span>
             <button
               type="button"
               onClick={() => setSearch('')}
-              className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+              className="text-xs font-medium text-black dark:text-white hover:underline cursor-pointer"
             >
               Clear Search
             </button>
           </div>
           {filteredSlots.length === 0 ? (
-            <div className="py-14 px-6 text-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="py-14 px-6 text-center text-sm text-neutral-600 dark:text-neutral-400">
               No timetable assignments match &ldquo;{search.trim()}&rdquo;.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs font-medium text-neutral-600 dark:text-neutral-400">
                     <th className="py-3 px-4">Day / Period</th>
                     <th className="py-3 px-4">Division</th>
                     <th className="py-3 px-4">Teacher</th>
@@ -425,37 +425,37 @@ export function TimetableView({
                     <th className="py-3 px-4 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800 text-sm">
                   {filteredSlots.map((slot) => {
                     const periodMeta = PERIODS.find((p) => p.code === slot.period);
                     return (
-                      <tr key={slot.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
-                        <td className="py-2.5 px-4 font-mono text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                      <tr key={slot.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-900/70 transition-colors">
+                        <td className="py-2.5 px-4 font-mono text-xs text-black dark:text-white whitespace-nowrap">
                           <span className="font-semibold">{slot.day}</span> · {slot.period}
                           {periodMeta && (
-                            <span className="text-slate-400 dark:text-slate-500 ml-1.5 tabular-nums">
+                            <span className="text-neutral-500 dark:text-neutral-400 ml-1.5 tabular-nums">
                               ({periodMeta.time})
                             </span>
                           )}
                         </td>
-                        <td className="py-2.5 px-4 font-mono text-xs font-semibold text-blue-700 dark:text-blue-400">
+                        <td className="py-2.5 px-4 font-mono text-xs font-semibold text-black dark:text-white">
                           Division {slot.division}
                         </td>
                         <td className="py-2.5 px-4">
-                          <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                          <div className="text-sm font-medium text-black dark:text-white">
                             {slot.teacherName}
                           </div>
-                          <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{slot.teacherId}</div>
+                          <div className="text-xs font-mono text-neutral-500 dark:text-neutral-400">{slot.teacherId}</div>
                         </td>
-                        <td className="py-2.5 px-4 text-sm text-slate-800 dark:text-slate-200">{slot.subject}</td>
-                        <td className="py-2.5 px-4 font-mono text-xs text-slate-500 dark:text-slate-400">
+                        <td className="py-2.5 px-4 text-sm text-black dark:text-white">{slot.subject}</td>
+                        <td className="py-2.5 px-4 font-mono text-xs text-neutral-600 dark:text-neutral-400">
                           {slot.room || '—'}
                         </td>
                         <td className="py-2.5 px-4 text-right">
                           <button
                             type="button"
                             onClick={() => openEditModal(slot)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-black dark:text-white bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-900 cursor-pointer"
                           >
                             <Pencil className="w-3 h-3" />
                             Edit
@@ -473,24 +473,24 @@ export function TimetableView({
 
       {/* Grid Views */}
       {!loading && teachers.length > 0 && !search.trim() && viewMode === 'day_matrix' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto">
+        <div className="bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[960px]">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <tr className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs font-semibold text-black dark:text-white">
                 <th className="py-3 px-4 w-36">Period · {selectedDay}</th>
                 {DIVISIONS.map((div) => (
-                  <th key={div} className="py-3 px-3 border-l border-slate-200 dark:border-slate-800">
+                  <th key={div} className="py-3 px-3 border-l border-neutral-200 dark:border-neutral-800">
                     Division {div}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
               {PERIODS.map((p) => (
                 <tr key={p.code}>
-                  <td className="py-3 px-4 align-top bg-slate-50/50 dark:bg-slate-800/40">
-                    <div className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">{p.code}</div>
-                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                  <td className="py-3 px-4 align-top bg-neutral-50/70 dark:bg-neutral-900/50">
+                    <div className="font-mono text-xs font-bold text-black dark:text-white">{p.code}</div>
+                    <div className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums mt-0.5">
                       {p.time}
                     </div>
                   </td>
@@ -499,21 +499,21 @@ export function TimetableView({
                     return (
                       <td
                         key={div}
-                        className="p-2 border-l border-slate-200 dark:border-slate-800 align-top w-40"
+                        className="p-2 border-l border-neutral-200 dark:border-neutral-800 align-top w-40"
                       >
                         {slot ? (
                           <button
                             type="button"
                             onClick={() => openEditModal(slot)}
-                            className="w-full text-left p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 hover:border-blue-700 dark:hover:border-blue-500 hover:bg-blue-50/40 dark:hover:bg-blue-950/40 transition-colors cursor-pointer"
+                            className="w-full text-left p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
                           >
-                            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            <div className="text-xs font-semibold text-black dark:text-white truncate">
                               {slot.subject}
                             </div>
-                            <div className="text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                            <div className="text-xs text-neutral-600 dark:text-neutral-400 truncate mt-0.5">
                               {slot.teacherName}
                             </div>
-                            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1 truncate">
+                            <div className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 mt-1 truncate">
                               {slot.teacherId}
                               {slot.room ? ` · ${slot.room}` : ''}
                             </div>
@@ -522,7 +522,7 @@ export function TimetableView({
                           <button
                             type="button"
                             onClick={() => openCreateModal(selectedDay, p.code, div)}
-                            className="w-full h-16 rounded-lg border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-400 dark:text-slate-500 hover:text-blue-700 dark:hover:text-blue-400 hover:border-blue-300 dark:hover:border-blue-700 hover:bg-blue-50/20 dark:hover:bg-blue-950/20 transition-colors flex items-center justify-center cursor-pointer"
+                            className="w-full h-16 rounded-lg border border-dashed border-neutral-300 dark:border-neutral-700 text-xs text-neutral-500 dark:text-neutral-400 hover:text-black dark:hover:text-white hover:border-black dark:hover:border-white hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors flex items-center justify-center cursor-pointer"
                           >
                             + Assign
                           </button>
@@ -538,24 +538,24 @@ export function TimetableView({
       )}
 
       {!loading && teachers.length > 0 && !search.trim() && viewMode === 'division_week' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto">
+        <div className="bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[960px]">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <tr className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs font-semibold text-black dark:text-white">
                 <th className="py-3 px-4 w-36">Period · Div {selectedDivision}</th>
                 {DAYS.map((d) => (
-                  <th key={d.code} className="py-3 px-3 border-l border-slate-200 dark:border-slate-800">
+                  <th key={d.code} className="py-3 px-3 border-l border-neutral-200 dark:border-neutral-800">
                     {d.label}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
               {PERIODS.map((p) => (
                 <tr key={p.code}>
-                  <td className="py-3 px-4 align-top bg-slate-50/50 dark:bg-slate-800/40">
-                    <div className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">{p.code}</div>
-                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                  <td className="py-3 px-4 align-top bg-neutral-50/70 dark:bg-neutral-900/50">
+                    <div className="font-mono text-xs font-bold text-black dark:text-white">{p.code}</div>
+                    <div className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums mt-0.5">
                       {p.time}
                     </div>
                   </td>
@@ -564,21 +564,21 @@ export function TimetableView({
                     return (
                       <td
                         key={d.code}
-                        className="p-2 border-l border-slate-200 dark:border-slate-800 align-top w-40"
+                        className="p-2 border-l border-neutral-200 dark:border-neutral-800 align-top w-40"
                       >
                         {slot ? (
                           <button
                             type="button"
                             onClick={() => openEditModal(slot)}
-                            className="w-full text-left p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 hover:border-blue-700 dark:hover:border-blue-500 hover:bg-blue-50/40 dark:hover:bg-blue-950/40 transition-colors cursor-pointer"
+                            className="w-full text-left p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
                           >
-                            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            <div className="text-xs font-semibold text-black dark:text-white truncate">
                               {slot.subject}
                             </div>
-                            <div className="text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                            <div className="text-xs text-neutral-600 dark:text-neutral-400 truncate mt-0.5">
                               {slot.teacherName}
                             </div>
-                            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1 truncate">
+                            <div className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 mt-1 truncate">
                               {slot.teacherId}
                               {slot.room ? ` · ${slot.room}` : ''}
                             </div>
@@ -587,7 +587,7 @@ export function TimetableView({
                           <button
                             type="button"
                             onClick={() => openCreateModal(d.code, p.code, selectedDivision)}
-                            className="w-full h-16 rounded-lg border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-400 dark:text-slate-500 hover:text-blue-700 dark:hover:text-blue-400 hover:border-blue-300 dark:hover:border-blue-700 hover:bg-blue-50/20 dark:hover:bg-blue-950/20 transition-colors flex items-center justify-center cursor-pointer"
+                            className="w-full h-16 rounded-lg border border-dashed border-neutral-300 dark:border-neutral-700 text-xs text-neutral-500 dark:text-neutral-400 hover:text-black dark:hover:text-white hover:border-black dark:hover:border-white hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors flex items-center justify-center cursor-pointer"
                           >
                             + Assign
                           </button>
@@ -603,24 +603,24 @@ export function TimetableView({
       )}
 
       {!loading && teachers.length > 0 && !search.trim() && viewMode === 'teacher_week' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto">
+        <div className="bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[960px]">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <tr className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs font-semibold text-black dark:text-white">
                 <th className="py-3 px-4 w-36">Period · Faculty</th>
                 {DAYS.map((d) => (
-                  <th key={d.code} className="py-3 px-3 border-l border-slate-200 dark:border-slate-800">
+                  <th key={d.code} className="py-3 px-3 border-l border-neutral-200 dark:border-neutral-800">
                     {d.label}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
               {PERIODS.map((p) => (
                 <tr key={p.code}>
-                  <td className="py-3 px-4 align-top bg-slate-50/50 dark:bg-slate-800/40">
-                    <div className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">{p.code}</div>
-                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                  <td className="py-3 px-4 align-top bg-neutral-50/70 dark:bg-neutral-900/50">
+                    <div className="font-mono text-xs font-bold text-black dark:text-white">{p.code}</div>
+                    <div className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums mt-0.5">
                       {p.time}
                     </div>
                   </td>
@@ -635,26 +635,26 @@ export function TimetableView({
                     return (
                       <td
                         key={d.code}
-                        className="p-2 border-l border-slate-200 dark:border-slate-800 align-top w-40"
+                        className="p-2 border-l border-neutral-200 dark:border-neutral-800 align-top w-40"
                       >
                         {primarySlot ? (
                           <button
                             type="button"
                             onClick={() => openEditModal(primarySlot)}
-                            className="w-full text-left p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 hover:border-blue-700 dark:hover:border-blue-500 transition-colors cursor-pointer"
+                            className="w-full text-left p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white transition-colors cursor-pointer"
                           >
-                            <div className="text-xs font-bold text-blue-700 dark:text-blue-400">
+                            <div className="text-xs font-bold text-black dark:text-white">
                               Division {primarySlot.division}
                             </div>
-                            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate mt-0.5">
+                            <div className="text-xs font-semibold text-black dark:text-white truncate mt-0.5">
                               {primarySlot.subject}
                             </div>
-                            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1 truncate">
+                            <div className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 mt-1 truncate">
                               {primarySlot.room || 'Room unassigned'}
                             </div>
                           </button>
                         ) : (
-                          <div className="h-16 flex items-center justify-center text-xs text-slate-300 dark:text-slate-600">
+                          <div className="h-16 flex items-center justify-center text-xs text-neutral-400 dark:text-neutral-600">
                             Free
                           </div>
                         )}
@@ -670,10 +670,10 @@ export function TimetableView({
 
       {/* Assign / Edit Timetable Slot Modal with Real-Time Clash Checker */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-slate-950/75">
-          <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 dark:bg-black/80">
+          <div className="w-full max-w-lg bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+              <h3 className="text-base font-bold text-black dark:text-white">
                 {editingSlot
                   ? `Edit Timetable Slot (${editingSlot.day} ${editingSlot.period} · Div ${editingSlot.division})`
                   : 'Assign Timetable Slot'}
@@ -681,7 +681,7 @@ export function TimetableView({
               <button
                 type="button"
                 onClick={closeModal}
-                className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 rounded-md cursor-pointer"
+                className="p-1.5 text-neutral-500 dark:text-neutral-400 hover:text-black dark:hover:text-white rounded-md cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -690,11 +690,11 @@ export function TimetableView({
             <form onSubmit={handleSaveSlot} className="p-6 space-y-4">
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Day</label>
+                  <label className="block text-xs font-medium text-black dark:text-white mb-1">Day</label>
                   <select
                     value={formDay}
                     onChange={(e) => setFormDay(e.target.value as DayCode)}
-                    className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg"
+                    className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-black text-black dark:text-white border border-neutral-300 dark:border-neutral-700 rounded-lg"
                   >
                     {DAYS.map((d) => (
                       <option key={d.code} value={d.code}>
@@ -705,11 +705,11 @@ export function TimetableView({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Period</label>
+                  <label className="block text-xs font-medium text-black dark:text-white mb-1">Period</label>
                   <select
                     value={formPeriod}
                     onChange={(e) => setFormPeriod(e.target.value as PeriodCode)}
-                    className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg"
+                    className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-black text-black dark:text-white border border-neutral-300 dark:border-neutral-700 rounded-lg"
                   >
                     {PERIODS.map((p) => (
                       <option key={p.code} value={p.code}>
@@ -720,13 +720,13 @@ export function TimetableView({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-medium text-black dark:text-white mb-1">
                     Division (A–F)
                   </label>
                   <select
                     value={formDivision}
                     onChange={(e) => setFormDivision(e.target.value as DivisionId)}
-                    className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg"
+                    className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-black text-black dark:text-white border border-neutral-300 dark:border-neutral-700 rounded-lg"
                   >
                     {DIVISIONS.map((div) => (
                       <option key={div} value={div}>
@@ -738,14 +738,14 @@ export function TimetableView({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-black dark:text-white mb-1">
                   Assigned Teacher
                 </label>
                 <select
                   required
                   value={formTeacherId}
                   onChange={(e) => setFormTeacherId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-black text-black dark:text-white border border-neutral-300 dark:border-neutral-700 rounded-lg"
                 >
                   <option value="" disabled>
                     Select faculty member...
@@ -764,7 +764,7 @@ export function TimetableView({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Subject</label>
+                  <label className="block text-xs font-medium text-black dark:text-white mb-1">Subject</label>
                   <input
                     type="text"
                     required
@@ -773,11 +773,11 @@ export function TimetableView({
                     value={formSubject}
                     onChange={(e) => setFormSubject(e.target.value)}
                     placeholder="e.g. Operating Systems"
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg focus:border-blue-700 dark:focus:border-blue-500"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-black text-black dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:border-black dark:focus:border-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-medium text-black dark:text-white mb-1">
                     Room / Lab (Optional)
                   </label>
                   <input
@@ -786,20 +786,20 @@ export function TimetableView({
                     value={formRoom}
                     onChange={(e) => setFormRoom(e.target.value)}
                     placeholder="e.g. CS-304"
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg focus:border-blue-700 dark:focus:border-blue-500"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-black text-black dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:border-black dark:focus:border-white"
                   />
                 </div>
               </div>
 
               {/* Automatic Clash Verification Feedback */}
               {liveClashStatus.hasClash ? (
-                <div className="p-3.5 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-lg space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-red-800 dark:text-red-300">
+                <div className="p-3.5 bg-neutral-100 dark:bg-neutral-900 border border-black dark:border-white rounded-lg space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-black dark:text-white">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                     Automatic Clash Check Blocked Assignment
                   </div>
                   {liveClashStatus.divisionClash && (
-                    <p className="text-xs text-red-700 dark:text-red-300">
+                    <p className="text-xs text-black dark:text-white">
                       <span className="font-semibold">Division Clash:</span> Division{' '}
                       {formDivision} already has {liveClashStatus.divisionClash.subject} with{' '}
                       {liveClashStatus.divisionClash.teacherName} (
@@ -807,7 +807,7 @@ export function TimetableView({
                     </p>
                   )}
                   {liveClashStatus.teacherClash && (
-                    <p className="text-xs text-red-700 dark:text-red-300">
+                    <p className="text-xs text-black dark:text-white">
                       <span className="font-semibold">Teacher Clash:</span>{' '}
                       {liveClashStatus.teacherClash.teacherName} (
                       {liveClashStatus.teacherClash.teacherId}) is already scheduled in Division{' '}
@@ -817,7 +817,7 @@ export function TimetableView({
                   )}
                 </div>
               ) : (
-                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 rounded-lg flex items-center gap-2 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                <div className="p-3 bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg flex items-center gap-2 text-xs font-medium text-black dark:text-white">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   Clash Check Passed: Both Teacher and Division {formDivision} are free at{' '}
                   {formDay} {formPeriod}.
@@ -830,7 +830,7 @@ export function TimetableView({
                     type="button"
                     disabled={submitting}
                     onClick={handleDeleteSlot}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 rounded-lg hover:bg-red-100 dark:hover:bg-red-950 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-black dark:text-white bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-900 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Remove Slot
@@ -843,14 +843,14 @@ export function TimetableView({
                   <button
                     type="button"
                     onClick={closeModal}
-                    className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                    className="px-4 py-2 text-xs font-medium text-black dark:text-white bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={submitting || liveClashStatus.hasClash || !formTeacherId}
-                    className="px-4 py-2 text-xs font-medium text-white bg-blue-700 dark:bg-blue-600 rounded-lg hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
+                    className="px-4 py-2 text-xs font-medium text-white dark:text-black bg-black dark:bg-white rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 disabled:opacity-50 cursor-pointer"
                   >
                     {submitting ? 'Saving...' : 'Save Assignment'}
                   </button>

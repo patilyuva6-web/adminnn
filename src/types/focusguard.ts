@@ -91,10 +91,21 @@ export type AuditAction =
   | 'TIMETABLE_SLOT_UPDATED'
   | 'TIMETABLE_SLOT_DELETED'
   | 'DIVISION_CLASS_MODE_CHANGED'
-  | 'DIVISION_BREAK_CODE_UPDATED';
+  | 'DIVISION_BREAK_CODE_UPDATED'
+  | 'CONNECTED_APP_UPDATED'
+  | 'ROLE_LINK_CREATED'
+  | 'ROLE_LINK_UPDATED'
+  | 'ROLE_LINK_DELETED'
+  | 'ECOSYSTEM_SYNCED';
 
-export type AuditCategory = 'student' | 'teacher' | 'timetable' | 'division' | 'monitor';
-export type AuditTargetType = 'student' | 'teacher' | 'timetableSlot' | 'division';
+export type AuditCategory = 'student' | 'teacher' | 'timetable' | 'division' | 'monitor' | 'apps';
+export type AuditTargetType =
+  | 'student'
+  | 'teacher'
+  | 'timetableSlot'
+  | 'division'
+  | 'connectedApp'
+  | 'roleLink';
 
 export interface AuditLogRecord {
   id: string;
@@ -108,6 +119,71 @@ export interface AuditLogRecord {
   createdAt: Timestamp | null;
 }
 
-export type AdminModule = 'dashboard' | 'monitor' | 'students' | 'teachers' | 'timetable' | 'logs';
+export type ConnectedAppId = 'teacher_apk' | 'student_apk' | 'teacher_website';
+
+export interface ConnectedAppRecord {
+  id: ConnectedAppId;
+  appId: ConnectedAppId;
+  label: string;
+  platform: 'android' | 'web';
+  enabled: boolean;
+  targetUrl: string;
+  minVersion: string;
+  notes: string;
+  updatedAt: Timestamp | null;
+}
+
+export interface RoleLinkRecord {
+  id: string;
+  uid: string;
+  role: 'teacher' | 'student';
+  entityId: string;
+  division: DivisionId | 'ALL';
+  label: string;
+  enabled: boolean;
+  createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
+}
+
+export interface StudentSessionRecord {
+  id: string;
+  usn: string;
+  name: string;
+  division: DivisionId;
+  ownerUid: string;
+  isLoggedIn: boolean;
+  deviceLabel: string;
+  breakCode: string;
+  breakCodeActive: boolean;
+  lastActiveAt: Timestamp | null;
+  updatedAt: Timestamp | null;
+}
+
+export interface DivisionScheduleSlotSummary {
+  slotId: string;
+  day: DayCode;
+  period: PeriodCode;
+  teacherId: string;
+  teacherName: string;
+  subject: string;
+  room: string;
+}
+
+export interface DivisionScheduleRecord {
+  id: DivisionId;
+  division: DivisionId;
+  slots: DivisionScheduleSlotSummary[];
+  slotCount: number;
+  updatedAt: Timestamp | null;
+}
+
+export type AdminModule =
+  | 'dashboard'
+  | 'monitor'
+  | 'students'
+  | 'teachers'
+  | 'timetable'
+  | 'apps'
+  | 'logs';
 
 export const BOOTSTRAP_ADMIN_EMAIL = 'patilyuva6@gmail.com';

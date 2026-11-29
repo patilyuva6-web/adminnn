@@ -2,7 +2,10 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
+  query,
   serverTimestamp,
+  where,
   writeBatch,
   type WriteBatch,
 } from 'firebase/firestore';
@@ -12,11 +15,17 @@ import {
   type AuditAction,
   type AuditCategory,
   type AuditTargetType,
+  type ConnectedAppId,
+  type ConnectedAppRecord,
   type DayCode,
   type DivisionId,
+  type DivisionScheduleRecord,
+  type DivisionScheduleSlotSummary,
   type DivisionStateRecord,
   type PeriodCode,
+  type RoleLinkRecord,
   type StudentRecord,
+  type StudentSessionRecord,
   type TimetableSlotRecord,
 } from '../types/focusguard';
 import {
@@ -24,6 +33,44 @@ import {
   hashCredentialPassword,
   normalizeIdentifier,
 } from '../utils/crypto';
+
+const DEFAULT_CONNECTED_APPS: readonly {
+  appId: ConnectedAppId;
+  label: string;
+  platform: 'android' | 'web';
+  enabled: boolean;
+  targetUrl: string;
+  minVersion: string;
+  notes: string;
+}[] = [
+  {
+    appId: 'teacher_apk',
+    label: 'Teacher APK',
+    platform: 'android',
+    enabled: true,
+    targetUrl: 'com.focusguard.teacher',
+    minVersion: '1.0.0',
+    notes: 'Android faculty app for live Class Mode control, break codes, and assigned timetable.',
+  },
+  {
+    appId: 'student_apk',
+    label: 'Student APK',
+    platform: 'android',
+    enabled: true,
+    targetUrl: 'com.focusguard.student',
+    minVersion: '1.0.0',
+    notes: 'Android student app syncing Login/Logout presence, break codes, and Class Mode lock.',
+  },
+  {
+    appId: 'teacher_website',
+    label: 'Teacher Website',
+    platform: 'web',
+    enabled: true,
+    targetUrl: '',
+    minVersion: '1.0.0',
+    notes: 'Browser faculty console connected to FocusGuard divisions A–F and master timetable.',
+  },
+];
 
 function queueAuditLog(
   batch: WriteBatch,
@@ -57,6 +104,45 @@ function queueAuditLog(
   });
 }
 
+async function syncDivisionScheduleDoc(division: DivisionId): Promise<void> {
+  const slotsSnap = await getDocs(
+    query(collection(db, 'timetableSlots'), where('division', '==', division))
+  );
+  const slots: DivisionScheduleSlotSummary[] = slotsSnap.docs
+    .map((d) => {
+      const data = d.data() as Omit<TimetableSlotRecord, 'id'>;
+      return {
+        slotId: d.id,
+        day: data.day,
+        period: data.period,
+        teacherId: data.teacherId,
+        teacherName: data.teacherName,
+        subject: data.subject,
+        room: data.room ?? '',
+      };
+    })
+    .slice(0, 36);
+
+  const scheduleRef = doc(db, 'divisionSchedules', division);
+  const existingSchedule = await getDoc(scheduleRef);
+  const batch = writeBatch(db);
+  if (existingSchedule.exists()) {
+    batch.update(scheduleRef, {
+      slots,
+      slotCount: slots.length,
+      updatedAt: serverTimestamp(),
+    });
+  } else {
+    batch.set(scheduleRef, {
+      division,
+      slots,
+      slotCount: slots.length,
+      updatedAt: serverTimestamp(),
+    });
+  }
+  await batch.commit();
+}
+
 export async function ensureDivisionsInitialized(
   existingDivisions: DivisionStateRecord[]
 ): Promise<void> {
@@ -81,6 +167,380 @@ export async function ensureDivisionsInitialized(
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'divisions');
+  }
+}
+
+export async function ensureConnectedAppsInitialized(
+  existingApps: ConnectedAppRecord[]
+): Promise<void> {
+  const existingSet = new Set(existingApps.map((a) => a.appId));
+  const missing = DEFAULT_CONNECTED_APPS.filter((item) => !existingSet.has(item.appId));
+  if (missing.length === 0) return;
+
+  try {
+    const batch = writeBatch(db);
+    for (const item of missing) {
+      batch.set(doc(db, 'connectedApps', item.appId), {
+        appId: item.appId,
+        label: item.label,
+        platform: item.platform,
+        enabled: item.enabled,
+        targetUrl: item.targetUrl,
+        minVersion: item.minVersion,
+        notes: item.notes,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'connectedApps');
+  }
+}
+
+export async function updateConnectedAppConfig(
+  appId: ConnectedAppId,
+  input: {
+    label: string;
+    enabled: boolean;
+    targetUrl: string;
+    minVersion: string;
+    notes: string;
+  }
+): Promise<void> {
+  const label = input.label.trim().slice(0, 80);
+  const targetUrl = input.targetUrl.trim().slice(0, 240);
+  const minVersion = input.minVersion.trim().slice(0, 32) || '1.0.0';
+  const notes = input.notes.trim().slice(0, 240);
+  if (label.length < 2) {
+    throw new Error('Application display name must be at least 2 characters.');
+  }
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'connectedApps', appId), {
+      label,
+      enabled: input.enabled,
+      targetUrl,
+      minVersion,
+      notes,
+      updatedAt: serverTimestamp(),
+    });
+    queueAuditLog(batch, {
+      action: 'CONNECTED_APP_UPDATED',
+      category: 'apps',
+      targetType: 'connectedApp',
+      targetId: appId,
+      summary: `Updated ${label} (${appId}) connection: ${
+        input.enabled ? 'Enabled' : 'Disabled'
+      }${targetUrl ? ` · ${targetUrl}` : ''}.`,
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `connectedApps/${appId}`);
+  }
+}
+
+export async function createRoleLink(input: {
+  uid: string;
+  role: 'teacher' | 'student';
+  entityId: string;
+  division: DivisionId | 'ALL';
+  label: string;
+}): Promise<void> {
+  const uid = input.uid.trim();
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(uid)) {
+    throw new Error(
+      'Firebase Auth UID must be 1–128 alphanumeric, underscore, or hyphen characters.'
+    );
+  }
+  const entityId = normalizeIdentifier(input.entityId);
+  if (entityId.length < 2 || entityId.length > 32) {
+    throw new Error('Target Teacher ID or Student USN is required.');
+  }
+  const division = input.role === 'teacher' ? 'ALL' : input.division;
+  if (input.role === 'student' && !DIVISIONS.includes(division as DivisionId)) {
+    throw new Error('Select a valid student division (A–F).');
+  }
+  const label = input.label.trim().slice(0, 120);
+
+  const linkRef = doc(db, 'roleLinks', uid);
+  const existingLink = await getDoc(linkRef);
+  if (existingLink.exists()) {
+    throw new Error(`Firebase Auth UID ${uid} is already linked.`);
+  }
+
+  let sessionExists = false;
+  if (input.role === 'student') {
+    const sessionSnap = await getDoc(doc(db, 'studentSessions', entityId));
+    sessionExists = sessionSnap.exists();
+  }
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(linkRef, {
+      uid,
+      role: input.role,
+      entityId,
+      division,
+      label,
+      enabled: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    if (input.role === 'student' && sessionExists) {
+      batch.update(doc(db, 'studentSessions', entityId), {
+        ownerUid: uid,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    queueAuditLog(batch, {
+      action: 'ROLE_LINK_CREATED',
+      category: 'apps',
+      targetType: 'roleLink',
+      targetId: entityId,
+      summary: `Linked ${input.role} account ${entityId} to client UID ${uid.slice(0, 12)}….`,
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `roleLinks/${uid}`);
+  }
+}
+
+export async function toggleRoleLink(link: RoleLinkRecord, enabled: boolean): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'roleLinks', link.uid), {
+      enabled,
+      updatedAt: serverTimestamp(),
+    });
+    queueAuditLog(batch, {
+      action: 'ROLE_LINK_UPDATED',
+      category: 'apps',
+      targetType: 'roleLink',
+      targetId: link.entityId,
+      summary: `${enabled ? 'Enabled' : 'Paused'} client access for ${link.role} ${link.entityId}.`,
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `roleLinks/${link.uid}`);
+  }
+}
+
+export async function deleteRoleLink(link: RoleLinkRecord): Promise<void> {
+  try {
+    let clearSessionOwner = false;
+    if (link.role === 'student') {
+      const sessionSnap = await getDoc(doc(db, 'studentSessions', link.entityId));
+      clearSessionOwner =
+        sessionSnap.exists() && (sessionSnap.data() as { ownerUid?: string }).ownerUid === link.uid;
+    }
+
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'roleLinks', link.uid));
+    if (clearSessionOwner) {
+      batch.update(doc(db, 'studentSessions', link.entityId), {
+        ownerUid: '',
+        updatedAt: serverTimestamp(),
+      });
+    }
+    queueAuditLog(batch, {
+      action: 'ROLE_LINK_DELETED',
+      category: 'apps',
+      targetType: 'roleLink',
+      targetId: link.entityId,
+      summary: `Removed connected app binding for ${link.role} ${link.entityId}.`,
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `roleLinks/${link.uid}`);
+  }
+}
+
+export async function syncEcosystemSnapshots(
+  students: StudentRecord[],
+  timetableSlots: TimetableSlotRecord[],
+  roleLinks: RoleLinkRecord[]
+): Promise<{ syncedStudents: number; syncedDivisions: number }> {
+  const ownerUidByUsn = new Map<string, string>();
+  for (const link of roleLinks) {
+    if (link.role === 'student' && link.enabled) {
+      ownerUidByUsn.set(link.entityId, link.uid);
+    }
+  }
+
+  const existingSessionIds = new Set<string>();
+  const sessionsSnap = await getDocs(collection(db, 'studentSessions'));
+  for (const d of sessionsSnap.docs) {
+    existingSessionIds.add(d.id);
+  }
+
+  const existingScheduleIds = new Set<string>();
+  const schedulesSnap = await getDocs(collection(db, 'divisionSchedules'));
+  for (const d of schedulesSnap.docs) {
+    existingScheduleIds.add(d.id);
+  }
+
+  try {
+    const batch = writeBatch(db);
+
+    for (const s of students) {
+      const sessionRef = doc(db, 'studentSessions', s.usn);
+      const ownerUid = ownerUidByUsn.get(s.usn) ?? '';
+      if (existingSessionIds.has(s.usn)) {
+        batch.update(sessionRef, {
+          name: s.name,
+          division: s.division,
+          ownerUid,
+          isLoggedIn: s.isLoggedIn,
+          deviceLabel: s.deviceLabel,
+          breakCode: s.breakCode,
+          breakCodeActive: s.breakCodeActive,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(sessionRef, {
+          usn: s.usn,
+          name: s.name,
+          division: s.division,
+          ownerUid,
+          isLoggedIn: s.isLoggedIn,
+          deviceLabel: s.deviceLabel,
+          breakCode: s.breakCode,
+          breakCodeActive: s.breakCodeActive,
+          lastActiveAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    for (const div of DIVISIONS) {
+      const divSlots: DivisionScheduleSlotSummary[] = timetableSlots
+        .filter((slot) => slot.division === div)
+        .slice(0, 36)
+        .map((slot) => ({
+          slotId: slot.id,
+          day: slot.day,
+          period: slot.period,
+          teacherId: slot.teacherId,
+          teacherName: slot.teacherName,
+          subject: slot.subject,
+          room: slot.room ?? '',
+        }));
+
+      const schedRef = doc(db, 'divisionSchedules', div);
+      if (existingScheduleIds.has(div)) {
+        batch.update(schedRef, {
+          slots: divSlots,
+          slotCount: divSlots.length,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(schedRef, {
+          division: div,
+          slots: divSlots,
+          slotCount: divSlots.length,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    queueAuditLog(batch, {
+      action: 'ECOSYSTEM_SYNCED',
+      category: 'apps',
+      targetType: 'connectedApp',
+      targetId: 'ALL_CLIENTS',
+      summary: `Synced ${students.length} student sessions and 6 division schedules for connected apps.`,
+    });
+
+    await batch.commit();
+    return { syncedStudents: students.length, syncedDivisions: DIVISIONS.length };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'studentSessions');
+  }
+}
+
+export async function ensureMissingEcosystemDocs(
+  students: StudentRecord[],
+  timetableSlots: TimetableSlotRecord[],
+  studentSessions: StudentSessionRecord[],
+  divisionSchedules: DivisionScheduleRecord[],
+  roleLinks: RoleLinkRecord[]
+): Promise<void> {
+  const existingSessionIds = new Set(studentSessions.map((s) => s.usn));
+  const existingScheduleIds = new Set(divisionSchedules.map((d) => d.division));
+
+  const missingStudents = students.filter((s) => !existingSessionIds.has(s.usn));
+  const missingDivisions = DIVISIONS.filter((div) => !existingScheduleIds.has(div));
+
+  if (missingStudents.length === 0 && missingDivisions.length === 0) {
+    return;
+  }
+
+  const ownerUidByUsn = new Map<string, string>();
+  for (const link of roleLinks) {
+    if (link.role === 'student' && link.enabled) {
+      ownerUidByUsn.set(link.entityId, link.uid);
+    }
+  }
+
+  try {
+    let batch = writeBatch(db);
+    let opCount = 0;
+
+    const commitIfFull = async () => {
+      if (opCount >= 400) {
+        await batch.commit();
+        batch = writeBatch(db);
+        opCount = 0;
+      }
+    };
+
+    for (const s of missingStudents) {
+      batch.set(doc(db, 'studentSessions', s.usn), {
+        usn: s.usn,
+        name: s.name,
+        division: s.division,
+        ownerUid: ownerUidByUsn.get(s.usn) ?? '',
+        isLoggedIn: s.isLoggedIn,
+        deviceLabel: s.deviceLabel,
+        breakCode: s.breakCode,
+        breakCodeActive: s.breakCodeActive,
+        lastActiveAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      opCount += 1;
+      await commitIfFull();
+    }
+
+    for (const div of missingDivisions) {
+      const divSlots: DivisionScheduleSlotSummary[] = timetableSlots
+        .filter((slot) => slot.division === div)
+        .slice(0, 36)
+        .map((slot) => ({
+          slotId: slot.id,
+          day: slot.day,
+          period: slot.period,
+          teacherId: slot.teacherId,
+          teacherName: slot.teacherName,
+          subject: slot.subject,
+          room: slot.room ?? '',
+        }));
+
+      batch.set(doc(db, 'divisionSchedules', div), {
+        division: div,
+        slots: divSlots,
+        slotCount: divSlots.length,
+        updatedAt: serverTimestamp(),
+      });
+      opCount += 1;
+      await commitIfFull();
+    }
+
+    if (opCount > 0) {
+      await batch.commit();
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'studentSessions');
   }
 }
 
@@ -118,6 +578,7 @@ export async function createStudentRecord(input: {
 
   const { passwordHash, passwordSalt } = await hashCredentialPassword(input.password);
   const deviceLabel = (input.deviceLabel ?? 'Unassigned Terminal').trim().slice(0, 80);
+  const breakCode = generateFourDigitBreakCode();
 
   try {
     const batch = writeBatch(db);
@@ -130,10 +591,22 @@ export async function createStudentRecord(input: {
       passwordUpdatedAt: serverTimestamp(),
       isLoggedIn: false,
       deviceLabel,
-      breakCode: generateFourDigitBreakCode(),
+      breakCode,
       breakCodeActive: false,
       lastActiveAt: serverTimestamp(),
       createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'studentSessions', usn), {
+      usn,
+      name,
+      division: input.division,
+      ownerUid: '',
+      isLoggedIn: false,
+      deviceLabel,
+      breakCode,
+      breakCodeActive: false,
+      lastActiveAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
     queueAuditLog(batch, {
@@ -160,6 +633,15 @@ export async function updateStudentProfile(
   const deviceLabel = input.deviceLabel.trim().slice(0, 80);
 
   try {
+    const [sessionSnap, roleLinksSnap] = await Promise.all([
+      getDoc(doc(db, 'studentSessions', usn)),
+      getDocs(query(collection(db, 'roleLinks'), where('entityId', '==', usn))),
+    ]);
+    const studentLinks = roleLinksSnap.docs.filter(
+      (d) => (d.data() as RoleLinkRecord).role === 'student'
+    );
+    const studentSnap = sessionSnap.exists() ? null : await getDoc(doc(db, 'students', usn));
+
     const batch = writeBatch(db);
     batch.update(doc(db, 'students', usn), {
       name,
@@ -167,6 +649,40 @@ export async function updateStudentProfile(
       deviceLabel,
       updatedAt: serverTimestamp(),
     });
+    if (sessionSnap.exists()) {
+      batch.update(doc(db, 'studentSessions', usn), {
+        name,
+        division: input.division,
+        deviceLabel,
+        updatedAt: serverTimestamp(),
+      });
+    } else if (studentSnap?.exists()) {
+      const sData = studentSnap.data() as StudentRecord;
+      const activeLink = studentLinks.find((d) => (d.data() as RoleLinkRecord).enabled);
+      batch.set(doc(db, 'studentSessions', usn), {
+        usn,
+        name,
+        division: input.division,
+        ownerUid: activeLink?.id ?? '',
+        isLoggedIn: Boolean(sData.isLoggedIn),
+        deviceLabel,
+        breakCode: sData.breakCode || generateFourDigitBreakCode(),
+        breakCodeActive: Boolean(sData.breakCodeActive),
+        lastActiveAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    for (const linkDoc of studentLinks) {
+      const linkData = linkDoc.data() as RoleLinkRecord;
+      if (linkData.division !== input.division) {
+        batch.update(doc(db, 'roleLinks', linkDoc.id), {
+          division: input.division,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
     queueAuditLog(batch, {
       action: 'STUDENT_UPDATED',
       category: 'student',
@@ -233,8 +749,45 @@ export async function updateStudentMonitorState(
   }
 
   try {
+    const sessionSnap = await getDoc(doc(db, 'studentSessions', usn));
+    const studentSnap = sessionSnap.exists() ? null : await getDoc(doc(db, 'students', usn));
+    const roleLinksSnap = sessionSnap.exists()
+      ? null
+      : await getDocs(query(collection(db, 'roleLinks'), where('entityId', '==', usn)));
+
     const batch = writeBatch(db);
     batch.update(doc(db, 'students', usn), payload);
+    if (sessionSnap.exists()) {
+      batch.update(doc(db, 'studentSessions', usn), payload);
+    } else if (studentSnap?.exists()) {
+      const sData = studentSnap.data() as StudentRecord;
+      const activeLink = roleLinksSnap?.docs.find((d) => {
+        const l = d.data() as RoleLinkRecord;
+        return l.role === 'student' && l.enabled;
+      });
+      batch.set(doc(db, 'studentSessions', usn), {
+        usn,
+        name: sData.name,
+        division: sData.division,
+        ownerUid: activeLink?.id ?? '',
+        isLoggedIn:
+          typeof patch.isLoggedIn === 'boolean' ? patch.isLoggedIn : Boolean(sData.isLoggedIn),
+        deviceLabel:
+          typeof patch.deviceLabel === 'string'
+            ? patch.deviceLabel.slice(0, 80)
+            : sData.deviceLabel,
+        breakCode:
+          typeof patch.breakCode === 'string'
+            ? patch.breakCode
+            : sData.breakCode || generateFourDigitBreakCode(),
+        breakCodeActive:
+          typeof patch.breakCodeActive === 'boolean'
+            ? patch.breakCodeActive
+            : Boolean(sData.breakCodeActive),
+        lastActiveAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
     queueAuditLog(batch, {
       action: 'STUDENT_MONITOR_UPDATED',
       category: 'monitor',
@@ -254,12 +807,45 @@ export async function regenerateDivisionStudentBreakCodes(
   if (studentsInDivision.length === 0) return;
   const divisionLabel = studentsInDivision[0]?.division ?? 'DIV';
   try {
+    const [sessionsSnap, roleLinksSnap] = await Promise.all([
+      getDocs(collection(db, 'studentSessions')),
+      getDocs(query(collection(db, 'roleLinks'), where('role', '==', 'student'))),
+    ]);
+    const existingSessionSet = new Set(sessionsSnap.docs.map((d) => d.id));
+    const ownerUidByUsn = new Map<string, string>();
+    for (const d of roleLinksSnap.docs) {
+      const link = d.data() as RoleLinkRecord;
+      if (link.enabled) {
+        ownerUidByUsn.set(link.entityId, link.uid);
+      }
+    }
+
     const batch = writeBatch(db);
     for (const student of studentsInDivision) {
+      const nextCode = generateFourDigitBreakCode();
       batch.update(doc(db, 'students', student.usn), {
-        breakCode: generateFourDigitBreakCode(),
+        breakCode: nextCode,
         updatedAt: serverTimestamp(),
       });
+      if (existingSessionSet.has(student.usn)) {
+        batch.update(doc(db, 'studentSessions', student.usn), {
+          breakCode: nextCode,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(doc(db, 'studentSessions', student.usn), {
+          usn: student.usn,
+          name: student.name,
+          division: student.division,
+          ownerUid: ownerUidByUsn.get(student.usn) ?? '',
+          isLoggedIn: student.isLoggedIn,
+          deviceLabel: student.deviceLabel,
+          breakCode: nextCode,
+          breakCodeActive: student.breakCodeActive,
+          lastActiveAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
     }
     queueAuditLog(batch, {
       action: 'DIVISION_BREAK_CODES_ROTATED',
@@ -276,8 +862,17 @@ export async function regenerateDivisionStudentBreakCodes(
 
 export async function deleteStudentRecord(usn: string): Promise<void> {
   try {
+    const roleLinksSnap = await getDocs(
+      query(collection(db, 'roleLinks'), where('entityId', '==', usn))
+    );
     const batch = writeBatch(db);
     batch.delete(doc(db, 'students', usn));
+    batch.delete(doc(db, 'studentSessions', usn));
+    for (const linkDoc of roleLinksSnap.docs) {
+      if ((linkDoc.data() as RoleLinkRecord).role === 'student') {
+        batch.delete(doc(db, 'roleLinks', linkDoc.id));
+      }
+    }
     queueAuditLog(batch, {
       action: 'STUDENT_DELETED',
       category: 'student',
@@ -383,6 +978,9 @@ export async function updateTeacherProfile(
       }.`,
     });
     await batch.commit();
+
+    const affectedDivisions = Array.from(new Set(linkedSlots.map((s) => s.division)));
+    await Promise.all(affectedDivisions.map((div) => syncDivisionScheduleDoc(div)));
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `teachers/${teacherId}`);
   }
@@ -419,9 +1017,25 @@ export async function deleteTeacherRecord(
   linkedSlotIds: string[]
 ): Promise<void> {
   try {
+    const roleLinksSnap = await getDocs(
+      query(collection(db, 'roleLinks'), where('entityId', '==', teacherId))
+    );
+    const affectedDivisions = Array.from(
+      new Set(
+        linkedSlotIds
+          .map((id) => id.split('_')[2])
+          .filter((d): d is DivisionId => DIVISIONS.includes(d as DivisionId))
+      )
+    );
+
     const batch = writeBatch(db);
     for (const slotId of linkedSlotIds) {
       batch.delete(doc(db, 'timetableSlots', slotId));
+    }
+    for (const linkDoc of roleLinksSnap.docs) {
+      if ((linkDoc.data() as RoleLinkRecord).role === 'teacher') {
+        batch.delete(doc(db, 'roleLinks', linkDoc.id));
+      }
     }
     batch.delete(doc(db, 'teachers', teacherId));
     queueAuditLog(batch, {
@@ -436,6 +1050,8 @@ export async function deleteTeacherRecord(
       }.`,
     });
     await batch.commit();
+
+    await Promise.all(affectedDivisions.map((div) => syncDivisionScheduleDoc(div)));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `teachers/${teacherId}`);
   }
@@ -576,6 +1192,13 @@ export async function saveTimetableSlot(
       });
     }
     await batch.commit();
+
+    const prevDiv = previousSlotId?.split('_')[2];
+    const divisionsToSync = new Set<DivisionId>([input.division]);
+    if (prevDiv && DIVISIONS.includes(prevDiv as DivisionId)) {
+      divisionsToSync.add(prevDiv as DivisionId);
+    }
+    await Promise.all(Array.from(divisionsToSync).map((div) => syncDivisionScheduleDoc(div)));
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `timetableSlots/${slotId}`);
   }
@@ -593,6 +1216,11 @@ export async function deleteTimetableSlot(slotId: string): Promise<void> {
       summary: `Removed master timetable assignment ${slotId}.`,
     });
     await batch.commit();
+
+    const div = slotId.split('_')[2];
+    if (div && DIVISIONS.includes(div as DivisionId)) {
+      await syncDivisionScheduleDoc(div as DivisionId);
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `timetableSlots/${slotId}`);
   }
