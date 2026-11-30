@@ -28,16 +28,13 @@ export function checkSlotClashes(
   },
   editingSlotId?: string | null
 ): TimetableClashResult {
-  const targetSlotId = `${candidate.day}_${candidate.period}_${candidate.division}`;
-
   const divisionClash =
     slots.find(
       (slot) =>
         slot.day === candidate.day &&
         slot.period === candidate.period &&
         slot.division === candidate.division &&
-        slot.id !== editingSlotId &&
-        slot.id !== targetSlotId
+        slot.id !== editingSlotId
     ) ?? null;
 
   const teacherClash =

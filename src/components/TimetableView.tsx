@@ -42,6 +42,7 @@ interface TimetableViewProps {
   loading: boolean;
   onNotify: (type: 'success' | 'error', message: string) => void;
   openAssignSignal: number;
+  requestedEditSlot?: { slotId: string; nonce: number } | null;
 }
 
 const HOURS_12 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
@@ -133,6 +134,7 @@ export function TimetableView({
   loading,
   onNotify,
   openAssignSignal,
+  requestedEditSlot,
 }: TimetableViewProps) {
   const [viewMode, setViewMode] = useState<'day_matrix' | 'division_week' | 'teacher_week'>(
     'day_matrix'
@@ -181,6 +183,20 @@ export function TimetableView({
       openCreateModal(selectedDay, 'P1', selectedDivision);
     }
   }, [openAssignSignal]);
+
+  const lastHandledEditNonce = React.useRef<number>(0);
+
+  React.useEffect(() => {
+    if (!requestedEditSlot || requestedEditSlot.nonce === lastHandledEditNonce.current) return;
+    const match = slots.find((s) => s.id === requestedEditSlot.slotId);
+    if (match) {
+      lastHandledEditNonce.current = requestedEditSlot.nonce;
+      setSelectedDay(match.day);
+      setSelectedDivision(match.division);
+      setSearch('');
+      openEditModal(match);
+    }
+  }, [requestedEditSlot, slots]);
 
   const slotIndex = useMemo(() => {
     const map = new Map<string, TimetableSlotRecord>();
@@ -343,6 +359,24 @@ export function TimetableView({
     setModalOpen(true);
   };
 
+  const openTeacherCreateModal = (day: DayCode, period: PeriodCode, teacherId: string) => {
+    const freeDivision =
+      DIVISIONS.find((div) => !slotIndex.has(`${day}_${period}_${div}`)) ?? DIVISIONS[0];
+    const existing = slotIndex.get(`${day}_${period}_${freeDivision}`);
+    if (existing) {
+      openEditModal(existing);
+      return;
+    }
+    setEditingSlot(null);
+    setFormDay(day);
+    setFormPeriod(period);
+    setFormDivision(freeDivision);
+    setFormTeacherId(teacherId || sortedTeachers[0]?.teacherId || '');
+    setFormSubject('');
+    setFormRoom('');
+    setModalOpen(true);
+  };
+
   const openEditModal = (slot: TimetableSlotRecord) => {
     const periodMeta = periodByCode.get(slot.period) ?? PERIODS[0];
     const hasCustom = Boolean(slot.customStartTime && slot.customEndTime);
@@ -383,9 +417,14 @@ export function TimetableView({
       onNotify('error', 'Select a registered teacher before saving.');
       return;
     }
+    if (formSubject.trim().length < 2) {
+      onNotify('error', 'Subject name must be at least 2 characters.');
+      return;
+    }
 
     setSubmitting(true);
     try {
+      const wasEditing = Boolean(editingSlot);
       await saveTimetableSlot(
         {
           day: formDay,
@@ -402,7 +441,7 @@ export function TimetableView({
       );
       onNotify(
         'success',
-        `Scheduled ${teacher.name} for Division ${formDivision} (${formDay} ${formPeriod}).`
+        `${wasEditing ? 'Updated' : 'Scheduled'} ${teacher.name} for Division ${formDivision} (${formDay} ${formPeriod}) and synced live schedules.`
       );
       setModalOpen(false);
       setEditingSlot(null);
@@ -745,10 +784,13 @@ export function TimetableView({
                           <button
                             type="button"
                             onClick={() => openEditModal(slot)}
-                            className="w-full text-left p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                            className="group w-full text-left p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
                           >
-                            <div className="text-xs font-semibold text-black dark:text-white truncate">
-                              {slot.subject}
+                            <div className="flex items-start justify-between gap-1.5">
+                              <span className="text-xs font-semibold text-black dark:text-white truncate">
+                                {slot.subject}
+                              </span>
+                              <Pencil className="w-3 h-3 text-neutral-400 group-hover:text-black dark:group-hover:text-white shrink-0 mt-0.5" />
                             </div>
                             <div className="text-xs text-neutral-600 dark:text-neutral-400 truncate mt-0.5">
                               {slot.teacherName}
@@ -811,10 +853,13 @@ export function TimetableView({
                           <button
                             type="button"
                             onClick={() => openEditModal(slot)}
-                            className="w-full text-left p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                            className="group w-full text-left p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
                           >
-                            <div className="text-xs font-semibold text-black dark:text-white truncate">
-                              {slot.subject}
+                            <div className="flex items-start justify-between gap-1.5">
+                              <span className="text-xs font-semibold text-black dark:text-white truncate">
+                                {slot.subject}
+                              </span>
+                              <Pencil className="w-3 h-3 text-neutral-400 group-hover:text-black dark:group-hover:text-white shrink-0 mt-0.5" />
                             </div>
                             <div className="text-xs text-neutral-600 dark:text-neutral-400 truncate mt-0.5">
                               {slot.teacherName}
@@ -883,10 +928,13 @@ export function TimetableView({
                           <button
                             type="button"
                             onClick={() => openEditModal(primarySlot)}
-                            className="w-full text-left p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white transition-colors cursor-pointer"
+                            className="group w-full text-left p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white transition-colors cursor-pointer"
                           >
-                            <div className="text-xs font-bold text-black dark:text-white">
-                              Division {primarySlot.division}
+                            <div className="flex items-start justify-between gap-1.5">
+                              <span className="text-xs font-bold text-black dark:text-white">
+                                Division {primarySlot.division}
+                              </span>
+                              <Pencil className="w-3 h-3 text-neutral-400 group-hover:text-black dark:group-hover:text-white shrink-0 mt-0.5" />
                             </div>
                             <div className="text-xs font-semibold text-black dark:text-white truncate mt-0.5">
                               {primarySlot.subject}
@@ -902,9 +950,15 @@ export function TimetableView({
                             )}
                           </button>
                         ) : (
-                          <div className="h-16 flex items-center justify-center text-xs text-neutral-400 dark:text-neutral-600">
-                            Free
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openTeacherCreateModal(d.code, p.code, selectedTeacherId)
+                            }
+                            className="w-full h-16 rounded-lg border border-dashed border-neutral-300 dark:border-neutral-700 text-xs text-neutral-500 dark:text-neutral-400 hover:text-black dark:hover:text-white hover:border-black dark:hover:border-white hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors flex items-center justify-center cursor-pointer"
+                          >
+                            + Assign
+                          </button>
                         )}
                       </td>
                     );

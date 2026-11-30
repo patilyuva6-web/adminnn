@@ -7,6 +7,7 @@ import {
   Clock,
   Lock,
   LockOpen,
+  Pencil,
 } from 'lucide-react';
 import {
   DAYS,
@@ -31,6 +32,7 @@ interface DashboardHomeViewProps {
   periods: PeriodConfig[];
   loading: boolean;
   onNavigate: (module: AdminModule) => void;
+  onEditSlot?: (slot: TimetableSlotRecord) => void;
 }
 
 function getInitialScheduleWindow(
@@ -67,6 +69,7 @@ export function DashboardHomeView({
   periods,
   loading,
   onNavigate,
+  onEditSlot,
 }: DashboardHomeViewProps) {
   const initialWindow = useMemo(() => getInitialScheduleWindow(periods), [periods]);
   const [selectedDay, setSelectedDay] = useState<DayCode>(initialWindow.day);
@@ -419,6 +422,7 @@ export function DashboardHomeView({
                     <th className="py-2.5 px-4">Subject</th>
                     <th className="py-2.5 px-4">Assigned Teacher</th>
                     <th className="py-2.5 px-4">Room</th>
+                    {onEditSlot && <th className="py-2.5 px-4 text-right">Action</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800 text-sm">
@@ -453,6 +457,18 @@ export function DashboardHomeView({
                         <td className="py-2.5 px-4 font-mono text-xs text-neutral-600 dark:text-neutral-400">
                           {slot.room || '—'}
                         </td>
+                        {onEditSlot && (
+                          <td className="py-2.5 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => onEditSlot(slot)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-black dark:text-white bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-900 cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              Edit
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

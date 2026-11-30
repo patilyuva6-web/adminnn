@@ -146,6 +146,7 @@ export interface ConnectedAppRecord {
   appId: ConnectedAppId;
   label: string;
   platform: 'android' | 'web';
+  allowedRole: 'teacher' | 'student';
   enabled: boolean;
   targetUrl: string;
   minVersion: string;
@@ -183,6 +184,7 @@ export interface DivisionScheduleSlotSummary {
   slotId: string;
   day: DayCode;
   period: PeriodCode;
+  division: DivisionId;
   teacherId: string;
   teacherName: string;
   subject: string;
@@ -193,6 +195,16 @@ export interface DivisionScheduleSlotSummary {
 export interface DivisionScheduleRecord {
   id: DivisionId;
   division: DivisionId;
+  slots: DivisionScheduleSlotSummary[];
+  slotCount: number;
+  updatedAt: Timestamp | null;
+}
+
+export interface TeacherScheduleRecord {
+  id: string;
+  teacherId: string;
+  teacherName: string;
+  department: string;
   slots: DivisionScheduleSlotSummary[];
   slotCount: number;
   updatedAt: Timestamp | null;

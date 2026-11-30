@@ -29,6 +29,7 @@ import type {
   StudentRecord,
   StudentSessionRecord,
   TeacherRecord,
+  TeacherScheduleRecord,
   TimetableSlotRecord,
 } from '../types/focusguard';
 
@@ -37,6 +38,7 @@ interface ConnectedAppsViewProps {
   roleLinks: RoleLinkRecord[];
   studentSessions: StudentSessionRecord[];
   divisionSchedules: DivisionScheduleRecord[];
+  teacherSchedules: TeacherScheduleRecord[];
   students: StudentRecord[];
   teachers: TeacherRecord[];
   timetableSlots: TimetableSlotRecord[];
@@ -82,10 +84,10 @@ function buildIntegrationSnippet(appId: ConnectedAppId): string {
   );
 
   if (appId === 'teacher_website') {
-    return `// FocusGuard Teacher Website — Real-Time Shared Firebase Sync
+    return `// FocusGuard Teacher Website — Role-Locked Auth & Live Timetable Sync
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { doc, getFirestore, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { getAuth, signOut } from 'firebase/auth';
+import { doc, getDoc, getFirestore, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 
 const firebaseConfig = ${baseConfigJson};
 
@@ -93,72 +95,145 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app, '${firebaseConfig.firestoreDatabaseId}');
 
-// Subscribe to live Admin changes (zero refresh needed):
-// 1. App kill-switch & version: onSnapshot(doc(db, 'connectedApps', 'teacher_website'), ...)
-// 2. Linked teacher role & pause state: onSnapshot(doc(db, 'roleLinks', uid), ...)
-// 3. Live Class Mode & All-Students Break Code (for divisions A..F):
-//    onSnapshot(doc(db, 'divisions', division), (snap) => { /* updates instantly */ })
-// 4. Live Weekly Timetable edits from Admin:
-//    onSnapshot(doc(db, 'divisionSchedules', division), (snap) => { /* updates instantly */ })
-// 5. Live per-student session / break code:
-//    onSnapshot(doc(db, 'studentSessions', usn), (snap) => { /* updates instantly */ })
-// 6. Push Class Mode / Break Code from Teacher Website to Admin & Student phones:
-//    updateDoc(doc(db, 'divisions', division), {
-//      classModeEnabled: true, activeTeacherId: teacherId, activeSubject, updatedAt: serverTimestamp()
-//    })`;
+export async function verifyTeacherPortalSession(uid: string) {
+  const [appSnap, linkSnap] = await Promise.all([
+    getDoc(doc(db, 'connectedApps', 'teacher_website')),
+    getDoc(doc(db, 'roleLinks', uid)),
+  ]);
+  const appCfg = appSnap.data();
+  const link = linkSnap.data();
+
+  if (!appSnap.exists() || !appCfg?.enabled || appCfg?.allowedRole !== 'teacher') {
+    await signOut(auth);
+    throw new Error('Teacher Website is disabled or role-locked.');
+  }
+  if (!linkSnap.exists() || !link?.enabled || link?.role !== 'teacher') {
+    await signOut(auth);
+    throw new Error('Access denied: Student accounts cannot log in to Teacher Website.');
+  }
+
+  // Subscribe to this teacher's personal timetable across Divisions A-F + division state:
+  const teacherId = String(link.entityId);
+  const unsubTeacherSchedule = onSnapshot(doc(db, 'teacherSchedules', teacherId), (snap) => {
+    const slots = snap.data()?.slots ?? [];
+    console.log('Live teacher timetable updated:', slots);
+  });
+  return { teacherId, unsubTeacherSchedule };
+}
+
+// Also subscribe per division ('A'..'F'):
+// onSnapshot(doc(db, 'divisionSchedules', division), (snap) => { /* live division timetable */ });
+// onSnapshot(doc(db, 'divisions', division), (snap) => { /* live Class Mode & Break Code */ });
+// Push Class Mode from Teacher Website:
+// updateDoc(doc(db, 'divisions', division), {
+//   classModeEnabled: true, activeTeacherId: teacherId, activeSubject, updatedAt: serverTimestamp()
+// });`;
   }
 
   if (appId === 'teacher_apk') {
-    return `// FocusGuard Teacher APK (Android Kotlin) — Real-Time Firestore Listeners
+    return `// FocusGuard Teacher APK (Android Kotlin) — Role-Locked Login & Live Timetable Sync
 // Package: com.focusguard.teacher
 // Project: ${firebaseConfig.projectId} | Database ID: ${firebaseConfig.firestoreDatabaseId}
 
+val auth = FirebaseAuth.getInstance()
 val db = FirebaseFirestore.getInstance(
     FirebaseApp.getInstance(),
     "${firebaseConfig.firestoreDatabaseId}"
 )
 
-// Attach addSnapshotListener so every Admin change updates the phone automatically:
-// 1. App enabled check: db.collection("connectedApps").document("teacher_apk").addSnapshotListener { snap, _ -> ... }
-// 2. Teacher link state: db.collection("roleLinks").document(auth.currentUser!!.uid).addSnapshotListener { snap, _ -> ... }
-// 3. Live Division Class Mode & All-Students Break Code (A..F):
-//    db.collection("divisions").document(division).addSnapshotListener { snap, _ -> ... }
-// 4. Live Master Timetable changes:
-//    db.collection("divisionSchedules").document(division).addSnapshotListener { snap, _ -> ... }
-// 5. Live Student Login/Logout & per-student break code:
-//    db.collection("studentSessions").document(usn).addSnapshotListener { snap, _ -> ... }
-// 6. Toggle Class Mode from Teacher Phone:
-//    db.collection("divisions").document(division).update(
-//        mapOf("classModeEnabled" to true, "activeTeacherId" to teacherId, "activeSubject" to subject, "updatedAt" to FieldValue.serverTimestamp())
-//    )
+// 1. MANDATORY Role-Lock Check right after Firebase sign-in (prevents Student logins):
+fun verifyTeacherLoginAndSubscribe(onRejected: (String) -> Unit, onTeacherSlots: (List<Map<String, Any>>) -> Unit) {
+    val uid = auth.currentUser?.uid ?: return onRejected("Not signed in")
+    db.collection("connectedApps").document("teacher_apk").get().addOnSuccessListener { appDoc ->
+        val appEnabled = appDoc.getBoolean("enabled") == true
+        val allowedRole = appDoc.getString("allowedRole") ?: "teacher"
+        if (!appEnabled || allowedRole != "teacher") {
+            auth.signOut()
+            return@addOnSuccessListener onRejected("Teacher APK access is disabled.")
+        }
+        db.collection("roleLinks").document(uid).addSnapshotListener { linkSnap, err ->
+            if (err != null || linkSnap == null || !linkSnap.exists()) {
+                auth.signOut()
+                return@addSnapshotListener onRejected("Account is not linked as a Teacher.")
+            }
+            val role = linkSnap.getString("role")
+            val enabled = linkSnap.getBoolean("enabled") == true
+            val teacherId = linkSnap.getString("entityId") ?: ""
+            if (!enabled || role != "teacher" || teacherId.isEmpty()) {
+                auth.signOut()
+                return@addSnapshotListener onRejected("Students cannot log into Teacher APK.")
+            }
+
+            // 2. Live Teacher Weekly Schedule across all Divisions A-F (updates automatically on Admin save):
+            db.collection("teacherSchedules").document(teacherId).addSnapshotListener { schedSnap, _ ->
+                @Suppress("UNCHECKED_CAST")
+                val slots = schedSnap?.get("slots") as? List<Map<String, Any>> ?: emptyList()
+                onTeacherSlots(slots)
+            }
+            // 3. Also listen to divisionSchedules/{div} and divisions/{div} for A..F
+        }
+    }
+}
 
 // Public Firebase Config JSON:
 ${baseConfigJson}`;
   }
 
-  return `// FocusGuard Student APK (Android Kotlin) — Real-Time Firestore Listeners
+  return `// FocusGuard Student APK (Android Kotlin) — Role-Locked Login & Live Timetable Sync
 // Package: com.focusguard.student
 // Project: ${firebaseConfig.projectId} | Database ID: ${firebaseConfig.firestoreDatabaseId}
 
+val auth = FirebaseAuth.getInstance()
 val db = FirebaseFirestore.getInstance(
     FirebaseApp.getInstance(),
     "${firebaseConfig.firestoreDatabaseId}"
 )
 
-// Attach addSnapshotListener so every Admin or Teacher change updates every Student phone automatically:
-// 1. App enabled check: db.collection("connectedApps").document("student_apk").addSnapshotListener { snap, _ -> ... }
-// 2. Watch roleLinks/{uid} for division changes or access pause (re-bind division listeners when division changes):
-//    db.collection("roleLinks").document(auth.currentUser!!.uid).addSnapshotListener { linkSnap, _ -> ... }
-// 3. Live Class Mode lock & All-Students 4-digit Break Code:
-//    db.collection("divisions").document(division).addSnapshotListener { snap, _ -> ... }
-// 4. Live personal Break Code & Login/Logout state:
-//    db.collection("studentSessions").document(usn).addSnapshotListener { snap, _ -> ... }
-// 5. Live Weekly Timetable updates from Admin:
-//    db.collection("divisionSchedules").document(division).addSnapshotListener { snap, _ -> ... }
-// 6. Report phone Login / Logout directly to Admin Monitor & Login/Logout Circles:
-//    db.collection("studentSessions").document(usn).update(
-//        mapOf("isLoggedIn" to true, "deviceLabel" to deviceName, "lastActiveAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp())
-//    )
+// 1. MANDATORY Role-Lock Check right after Firebase sign-in (prevents Teacher logins):
+fun verifyStudentLoginAndSubscribe(onRejected: (String) -> Unit, onDivisionSlots: (List<Map<String, Any>>) -> Unit) {
+    val uid = auth.currentUser?.uid ?: return onRejected("Not signed in")
+    var scheduleReg: ListenerRegistration? = null
+    var divisionReg: ListenerRegistration? = null
+
+    db.collection("connectedApps").document("student_apk").get().addOnSuccessListener { appDoc ->
+        val appEnabled = appDoc.getBoolean("enabled") == true
+        val allowedRole = appDoc.getString("allowedRole") ?: "student"
+        if (!appEnabled || allowedRole != "student") {
+            auth.signOut()
+            return@addOnSuccessListener onRejected("Student APK access is disabled.")
+        }
+        db.collection("roleLinks").document(uid).addSnapshotListener { linkSnap, err ->
+            if (err != null || linkSnap == null || !linkSnap.exists()) {
+                auth.signOut()
+                return@addSnapshotListener onRejected("Account is not linked as a Student.")
+            }
+            val role = linkSnap.getString("role")
+            val enabled = linkSnap.getBoolean("enabled") == true
+            val usn = linkSnap.getString("entityId") ?: ""
+            val division = linkSnap.getString("division") ?: ""
+            if (!enabled || role != "student" || usn.isEmpty() || division !in listOf("A","B","C","D","E","F")) {
+                auth.signOut()
+                return@addSnapshotListener onRejected("Teachers cannot log into Student APK.")
+            }
+
+            // 2. Re-bind live listeners whenever division changes in Admin:
+            scheduleReg?.remove()
+            divisionReg?.remove()
+            scheduleReg = db.collection("divisionSchedules").document(division).addSnapshotListener { schedSnap, _ ->
+                @Suppress("UNCHECKED_CAST")
+                val slots = schedSnap?.get("slots") as? List<Map<String, Any>> ?: emptyList()
+                onDivisionSlots(slots)
+            }
+            divisionReg = db.collection("divisions").document(division).addSnapshotListener { divSnap, _ ->
+                // Live Class Mode & All-Students Break Code
+            }
+            // 3. Report Login / Logout presence to Admin Monitor:
+            db.collection("studentSessions").document(usn).update(
+                mapOf("isLoggedIn" to true, "lastActiveAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp())
+            )
+        }
+    }
+}
 
 // Public Firebase Config JSON:
 ${baseConfigJson}`;
@@ -169,6 +244,7 @@ export function ConnectedAppsView({
   roleLinks,
   studentSessions,
   divisionSchedules,
+  teacherSchedules,
   students,
   teachers,
   timetableSlots,
@@ -288,10 +364,10 @@ export function ConnectedAppsView({
   const handleSyncAll = async () => {
     setSyncingAll(true);
     try {
-      const res = await syncEcosystemSnapshots(students, timetableSlots, roleLinks);
+      const res = await syncEcosystemSnapshots(students, teachers, timetableSlots, roleLinks);
       onNotify(
         'success',
-        `Synced ${res.syncedStudents} student sessions and ${res.syncedDivisions} division schedules for Teacher APK, Student APK, and Teacher Website.`
+        `Synced ${res.syncedStudents} student sessions, ${res.syncedDivisions} division schedules, and ${res.syncedTeachers} teacher schedules.`
       );
     } catch (error) {
       onNotify('error', error instanceof Error ? error.message : 'Failed to sync ecosystem data.');
@@ -386,10 +462,12 @@ export function ConnectedAppsView({
         </div>
         <div className="p-5">
           <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
-            Division Schedules Synced
+            Timetable Schedules Synced
           </div>
           <div className="text-2xl font-bold text-black dark:text-white font-mono tabular-nums">
-            {loading ? '—' : `${divisionSchedules.length} / 6`}
+            {loading
+              ? '—'
+              : `${divisionSchedules.length}/6 Div · ${teacherSchedules.length}/${teachers.length} Fac`}
           </div>
         </div>
         <div className="p-5">
@@ -419,6 +497,8 @@ export function ConnectedAppsView({
                 notes: app.notes,
               };
               const safeWebUrl = app.platform === 'web' ? getSafeHttpUrl(draft.targetUrl) : null;
+              const expectedRole =
+                app.allowedRole ?? (app.appId === 'student_apk' ? 'student' : 'teacher');
               const isDirty =
                 draft.enabled !== app.enabled ||
                 draft.targetUrl !== app.targetUrl ||
@@ -445,7 +525,7 @@ export function ConnectedAppsView({
                             {app.label}
                           </h3>
                           <p className="text-xs text-neutral-600 dark:text-neutral-400">
-                            {app.platform === 'android' ? 'Android APK' : 'Web Portal'} ·{' '}
+                            {expectedRole === 'teacher' ? 'Teachers Only' : 'Students Only'} ·{' '}
                             <span className="font-mono">{app.appId}</span>
                           </p>
                         </div>

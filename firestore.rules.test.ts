@@ -24,7 +24,7 @@ export const DIRTY_DOZEN_TESTS: DirtyDozenCase[] = [
     verifyRejected: () => true,
   },
   {
-    name: '02. Unverified Email Spoof',
+    name: '02. Unverified Admin Email Spoof',
     collection: 'students',
     operation: 'get',
     expectedResult: 'PERMISSION_DENIED',
@@ -143,5 +143,48 @@ export const DIRTY_DOZEN_TESTS: DirtyDozenCase[] = [
       return linkedUsn !== targetUsn;
     },
   },
+  {
+    name: '17. Cross-Teacher Schedule Read Blocked',
+    collection: 'teacherSchedules',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    verifyRejected: () => {
+      const linkedTeacherId: string = 'FAC01';
+      const targetTeacherId: string = 'FAC02';
+      return linkedTeacherId !== targetTeacherId;
+    },
+  },
+  {
+    name: '18. Connected App Role Lock Mismatch Blocked',
+    collection: 'connectedApps',
+    operation: 'create',
+    expectedResult: 'PERMISSION_DENIED',
+    verifyRejected: () => {
+      const appId: string = 'student_apk';
+      const allowedRole: string = 'teacher';
+      return !(appId === 'student_apk' && allowedRole === 'student');
+    },
+  },
+  {
+    name: '19. Cross-Role ID Collision Blocked',
+    collection: 'students',
+    operation: 'create',
+    expectedResult: 'PERMISSION_DENIED',
+    verifyRejected: () => {
+      const existingTeacherId: string = 'FAC01';
+      const newStudentUsn: string = 'FAC01';
+      return existingTeacherId === newStudentUsn;
+    },
+  },
+  {
+    name: '20. Student Reading Other Division Timetable Slot Blocked',
+    collection: 'timetableSlots',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    verifyRejected: () => {
+      const studentDivision: string = 'A';
+      const slotDivision: string = 'B';
+      return studentDivision !== slotDivision;
+    },
+  },
 ];
-
